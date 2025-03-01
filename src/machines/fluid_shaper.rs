@@ -15,6 +15,6 @@ impl Overclock for FluidShaper {
         tier: u64,
         machine: &MachineConfiguration,
     ) -> u64 {
-        (2 + 3 * machine.expansion_width) * tier
+        (2 + 3 * machine.width) * tier
     }
 }
