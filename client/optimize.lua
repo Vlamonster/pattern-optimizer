@@ -7,11 +7,8 @@ local RETRY_DELAY = 5
 local RETRIES = 3 -- Connection attempts before giving up
 local TIMEOUT = 30
 
--- Uncomment exactly one
+-- The GTNH version of the recipes, e.g. "2.7.3" or "2.8.4"; the server lists the versions it has when this one is unknown.
 local VERSION = "2.9.2"
---local VERSION = "2.8.0-beta-1"
---local VERSION = "2.7.3"
---local VERSION = "n987"
 
 -- GTNH 2.9 reads and writes patterns as tables, with real fluids; older packs go through the database
 -- and ae2fc fluid drops.
@@ -306,7 +303,11 @@ local function checkSetup()
     end
 end
 
--- Optimizes the pattern in one slot. Returns the socket to keep using, and an error message on failure.
+-- Server errors that come from the request as a whole, so every other slot would fail the same way.
+local FATAL_CODES = {unknown_version = true, recipe_file = true}
+
+-- Optimizes the pattern in one slot. Returns the socket to keep using, and on failure an error message and whether
+-- the remaining slots should be skipped.
 local function optimizeSlot(socket, slot)
     local ok, message = pcall(prepareMessage, slot)
     if not ok then return socket, "could not read the pattern: " .. tostring(message) end
@@ -315,7 +316,8 @@ local function optimizeSlot(socket, slot)
     local response, newSocket, reason = sendAndGetResponse(socket, message)
     if not response then return newSocket, reason end
     if response.error then
-        return newSocket, "server: " .. clean(response.error) .. (response.code and (" [" .. clean(response.code) .. "]") or "")
+        local problem = "server: " .. clean(response.error) .. (response.code and (" [" .. clean(response.code) .. "]") or "")
+        return newSocket, problem, FATAL_CODES[response.code] == true
     end
     local problem = checkResponse(response)
     if problem then return newSocket, problem .. "; the pattern was not changed" end
@@ -348,8 +350,8 @@ local function optimize()
     for slot = 1, MAX_SLOT do
         if (not args.slotSet or args.slotSet[slot]) and interface.getInterfacePattern(slot) then
             log(string.format("%s[%s SLOT %d %s]%s", RED, WHITE, slot, RED, WHITE))
-            local problem
-            socket, problem = optimizeSlot(socket, slot)
+            local problem, fatal
+            socket, problem, fatal = optimizeSlot(socket, slot)
             if problem then
                 print(string.format("  %s!! %s%s", RED, problem, WHITE))
                 table.insert(failures, string.format("slot %d: %s", slot, problem))
@@ -357,6 +359,10 @@ local function optimize()
                 optimized = optimized + 1
             end
             log("--------------------------------------------------------")
+            if fatal then
+                print(string.format("  %s!! Stopped: the other patterns would fail the same way.%s", RED, WHITE))
+                break
+            end
             if not socket then break end -- The server is gone; the rest would fail the same way.
         end
     end

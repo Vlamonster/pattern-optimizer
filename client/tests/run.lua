@@ -196,6 +196,19 @@ test("server errors are shown per slot and the run fails", function()
     check(result.patterns[2].inputs[1].size == 22, "next slot written", result)
 end)
 
+test("an unknown version stops the run at the first slot", function()
+    local patterns = extruderPatterns()
+    patterns[2] = copy(patterns[1])
+    local result = run({"run", "extruder"}, {patterns = patterns, replies = {json.encode({
+        error = "Unknown recipe version '2.9.2'. Available: 2.7.3, 2.8.4", code = "unknown_version"}), reply()}})
+    check(result.exit == 1, "exit code", result)
+    check(result.text:find("slot 1: server: Unknown recipe version '2.9.2'. Available: 2.7.3, 2.8.4 [unknown_version]", 1,
+        true), "error listed", result)
+    check(result.text:find("Stopped: the other patterns would fail the same way.", 1, true), "stop explained", result)
+    check(result.text:find("Optimized 0 pattern(s), 1 failed.", 1, true), "second slot not tried", result)
+    check(result.patterns[2].inputs[1].size == 1, "second slot untouched", result)
+end)
+
 test("invalid replies never reach the pattern", function()
     local bad = {
         reply({inputs = {{id = "gregtech:gt.metaitem.01", meta = 1, amount = -5}}}),
