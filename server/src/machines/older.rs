@@ -145,10 +145,16 @@ pub fn setup(context: &Context) -> Result<Setup, Error> {
         "Helioflare Power Forge" => super::godforge::power_forge(context)?,
         "Helioflux Melting Core" => super::godforge::melting_core(context)?,
 
-        "Industrial Bending Machine" | "Industrial Forming Press" | "Industrial Chemical Bath" => {
+        "Industrial Bending Machine" | "Industrial Forming Press" => {
             return Err(Error::UnsupportedMachine {
                 machine: machine.id.clone(),
-                reason: "it was added in GTNH 2.9; use the Industrial Material Press or Ore Washing Plant",
+                reason: "it was added in GTNH 2.9; use the Industrial Material Press",
+            });
+        }
+        "Industrial Chemical Bath" => {
+            return Err(Error::UnsupportedMachine {
+                machine: machine.id.clone(),
+                reason: "it was added in GTNH 2.9; use the Ore Washing Plant",
             });
         }
         "Industrial Arc Furnace" => {
