@@ -47,8 +47,24 @@ slot with that message, keeps going with the other slots and ends with a summary
 ```
 cd server
 cargo build --release
-target/release/recipe-optimizer [--port 3939] [--recipes recipes] [--verbose]
+target/release/recipe-optimizer [--port 3939] [--recipes recipes] [--max-versions 2] [--max-connections 32] \
+    [--request-log requests.csv] [--verbose]
 ```
+| Option | Default | Meaning |
+|---|---|---|
+| `--port` | 3939 | TCP port |
+| `--recipes` | `recipes` | Folder with `recipes-<version>.json` |
+| `--max-versions` | 2 | Recipe versions kept in memory (about 70 MB each); the least recently used is unloaded |
+| `--max-connections` | 32 | Clients served at once; more get a `busy` error |
+| `--request-log` | off | Appends one CSV line per request: `time,request,client,version,machine,result,multiplier,ticks,milliseconds` |
+| `--verbose` | off | Also prints every request in full |
+
+The server prints one timestamped line per request, e.g.
+`2026-12-12T12:48:32Z #20 127.0.0.1 2.9.2 "Industrial Extrusion Machine" ok x22 in 32t (22 per run) [0 ms]`.
+Requests are limited to 1 MB and checked for impossible values; idle connections close after 10 minutes.
+
+# Benchmarks
+`cargo bench` (in `server/`) measures loading a recipe version and answering typical requests with criterion.
 Recipes are read from `recipes/recipes-<version>.json`, each version when it is first requested. To add a pack
 version, export its recipes with RecEx and convert the export:
 ```

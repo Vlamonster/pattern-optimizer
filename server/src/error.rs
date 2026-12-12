@@ -43,6 +43,8 @@ pub enum Error {
     IncompleteRecipe(String),
     /// The pattern has no inputs or no outputs, so it cannot identify a recipe.
     EmptyPattern,
+    /// The server already serves its maximum number of connections.
+    Busy(usize),
     /// A bug in the optimizer; the message says where.
     Internal(String),
 }
@@ -65,6 +67,7 @@ impl Error {
             Error::TierTooLow { .. } => "tier_too_low",
             Error::IncompleteRecipe(_) => "incomplete_recipe",
             Error::EmptyPattern => "empty_pattern",
+            Error::Busy(_) => "busy",
             Error::Internal(_) => "internal",
         }
     }
@@ -121,6 +124,10 @@ impl Display for Error {
             Error::EmptyPattern => write!(
                 f,
                 "The pattern has no inputs or no outputs, so it does not identify a recipe"
+            ),
+            Error::Busy(max) => write!(
+                f,
+                "The server is busy ({max} connections open); try again later"
             ),
             Error::Internal(reason) => write!(f, "Internal error in the optimizer: {reason}"),
         }

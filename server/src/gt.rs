@@ -211,7 +211,7 @@ impl Setup {
     /// `calculateMultiplierUnderOneTick`: how many times the parallel grows when overclocks push the duration below
     /// one tick.
     fn multiplier_under_one_tick(&self, recipe_eut: u64, duration: f64, parallel: u64) -> f64 {
-        if self.no_overclock {
+        if self.no_overclock || !(duration > 0.0 && duration.is_finite()) {
             return 1.0;
         }
         let recipe_power = self.recipe_power(recipe_eut, parallel);
@@ -234,8 +234,8 @@ impl Setup {
         let needed_heat = (duration.ln() / 4f64.ln()).ceil() as i64;
         let needed_regular =
             (duration_after_heat.ln() / self.duration_decrease_per_oc.ln()).ceil() as i64;
-        let extra_heat = (heat_overclocks - needed_heat).max(0);
-        let extra_regular = (regular_overclocks - needed_regular).max(0);
+        let extra_heat = heat_overclocks.saturating_sub(needed_heat).max(0);
+        let extra_regular = regular_overclocks.saturating_sub(needed_regular).max(0);
         let heat_multiplier = 4f64.powi(extra_heat as i32);
         let regular_multiplier = self.duration_decrease_per_oc.powi(extra_regular as i32);
 

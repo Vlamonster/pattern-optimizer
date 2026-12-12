@@ -27,19 +27,19 @@ pub struct GregTechRecipe {
 
     /// Required item inputs.
     #[serde(rename = "iI")]
-    pub item_inputs: Vec<RecipeItem>,
+    pub item_inputs: Box<[RecipeItem]>,
 
     /// Required fluid inputs.
     #[serde(rename = "fI")]
-    pub fluid_inputs: Vec<RecipeFluid>,
+    pub fluid_inputs: Box<[RecipeFluid]>,
 
     /// Produced item outputs.
     #[serde(rename = "iO")]
-    pub item_outputs: Vec<RecipeItem>,
+    pub item_outputs: Box<[RecipeItem]>,
 
     /// Produced fluid outputs.
     #[serde(rename = "fO")]
-    pub fluid_outputs: Vec<RecipeFluid>,
+    pub fluid_outputs: Box<[RecipeFluid]>,
 }
 
 impl Display for GregTechRecipe {
@@ -64,10 +64,10 @@ impl From<&FurnaceRecipe> for GregTechRecipe {
             duration: 128,
             energy_usage: 4,
             special: 0,
-            item_inputs: vec![recipe.input.clone()],
-            item_outputs: vec![recipe.output.clone()],
-            fluid_inputs: vec![],
-            fluid_outputs: vec![],
+            item_inputs: Box::new([recipe.input.clone()]),
+            item_outputs: Box::new([recipe.output.clone()]),
+            fluid_inputs: Box::default(),
+            fluid_outputs: Box::default(),
         }
     }
 }

@@ -73,8 +73,47 @@ local function formatNumber(n)
     return tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 end
 
+-- Text from the server without control characters, so it cannot send terminal escapes.
+local function clean(text)
+    return (tostring(text):gsub("%c", "?"))
+end
+
 local function formatNBT(nbt)
-    return nbt ~= "" and ("(NBT: " .. nbt .. ")") or ""
+    return nbt ~= "" and ("(NBT: " .. clean(nbt) .. ")") or ""
+end
+
+local MAX_ENTRIES = 512
+local MAX_AMOUNT = 2147483647
+
+local function isWhole(value, low, high)
+    return type(value) == "number" and value == math.floor(value) and value >= low and value <= high
+end
+
+local function checkEntry(entry, where)
+    if type(entry) ~= "table" then return where .. " is not an item" end
+    if type(entry.id) ~= "string" or not entry.id:match("^[%w_%.%-]+:[%w_%.%-/]+$") then
+        return where .. " has an invalid id"
+    end
+    if not isWhole(entry.amount, 1, MAX_AMOUNT) then return where .. " has an invalid amount" end
+    if not isWhole(entry.meta, 0, 32767) then return where .. " has an invalid meta value" end
+    if entry.nbt ~= nil and (type(entry.nbt) ~= "string" or #entry.nbt > 32768) then return where .. " has invalid NBT" end
+    if entry.fluid ~= nil and (type(entry.fluid) ~= "string" or not entry.fluid:match("^[%w_%.%-]+$")) then
+        return where .. " has an invalid fluid name"
+    end
+    if entry.ln ~= nil and type(entry.ln) ~= "string" then return where .. " has an invalid name" end
+end
+
+-- Checks a reply before anything is written into a pattern; returns why it is unusable, or nil.
+local function checkResponse(response)
+    if not isWhole(response.duration, 0, math.huge) then return "the reply has no valid duration" end
+    for _, side in ipairs({"inputs", "outputs"}) do
+        local entries = response[side]
+        if type(entries) ~= "table" or #entries > MAX_ENTRIES then return "the reply has no valid " .. side end
+        for i, entry in ipairs(entries) do
+            local problem = checkEntry(entry, string.format("%s %d", side:sub(1, -2), i))
+            if problem then return "the reply is invalid: " .. problem end
+        end
+    end
 end
 
 local function listMachines()
@@ -217,7 +256,7 @@ local function handleItems(kind, items, slot, previousCount)
     log(string.format("  %s>>%s %s:", YELLOW, WHITE, kind:upper()))
     local setFunction = kind == "inputs" and interface.setInterfacePatternInput or interface.setInterfacePatternOutput
     for i, v in ipairs(items) do
-        local identifier = v.fluid and v.ln or string.format("%s:%d", v.ln or v.id, v.meta)
+        local identifier = clean(v.fluid and (v.ln or v.fluid) or string.format("%s:%d", v.ln or v.id, v.meta))
         local amount = formatNumber(v.amount) .. (v.fluid and " L" or "")
         local nbt = v.fluid and "" or formatNBT(v.nbt)
         log(string.format("    %s-%s %-40s %sx%s %-15s%s", CYAN, WHITE, identifier, CYAN, WHITE, amount, nbt))
@@ -256,7 +295,12 @@ local function optimizeSlot(socket, slot)
     local response, newSocket, reason = sendAndGetResponse(socket, message)
     if not response then return newSocket, reason end
     if response.error then
-        return newSocket, "server: " .. tostring(response.error) .. (response.code and (" [" .. response.code .. "]") or "")
+        return newSocket, "server: " .. clean(response.error) .. (response.code and (" [" .. clean(response.code) .. "]") or "")
+    end
+    local problem = checkResponse(response)
+    if problem then return newSocket, problem .. "; the pattern was not changed" end
+    for _, side in ipairs({response.inputs, response.outputs}) do
+        for _, entry in ipairs(side) do entry.nbt = entry.nbt or "" end
     end
 
     local written, writeError = pcall(function()

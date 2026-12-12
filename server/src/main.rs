@@ -1,20 +1,20 @@
-mod error;
-mod gt;
-mod machines;
-mod model;
-mod optimize;
-mod request;
-mod server;
-
 use {
-    model::{Library, RecipeDatabase},
+    recipe_optimizer::{
+        log,
+        model::{Library, RecipeDatabase},
+        server,
+    },
     std::{path::PathBuf, process::ExitCode},
 };
 
 const USAGE: &str = "\
 Usage:
-  recipe-optimizer [--port <port>] [--recipes <dir>] [--verbose]
-      Serve optimization requests. Recipes are read from <dir>/recipes-<version>.json (default: recipes).
+  recipe-optimizer [--port <port>] [--recipes <dir>] [--max-versions <n>] [--max-connections <n>]
+                   [--request-log <file>] [--verbose]
+      Serve optimization requests. Recipes are read from <dir>/recipes-<version>.json (default: recipes);
+      at most <n> versions stay loaded (default 2, a few hundred MB each) and at most <n> clients are
+      served at once (default 32). --request-log appends one CSV line per request to <file>;
+      --verbose also prints every request in full.
   recipe-optimizer convert <recex-export.json> <recipes-version.json>
       Keep only the GregTech and smelting recipes of a RecEx export.";
 
@@ -41,7 +41,10 @@ fn serve(arguments: &[String]) -> Result<(), String> {
     let mut options = server::Options {
         port: 3939,
         verbose: false,
+        max_connections: 32,
+        request_log: None,
     };
+    let mut max_versions = 2;
     let mut recipes = PathBuf::from("recipes");
     let mut arguments = arguments.iter();
     while let Some(argument) = arguments.next() {
@@ -56,6 +59,16 @@ fn serve(arguments: &[String]) -> Result<(), String> {
                     .ok_or("--recipes needs a directory")?
                     .into()
             }
+            "--max-versions" => max_versions = count(arguments.next(), "--max-versions")?,
+            "--max-connections" => {
+                options.max_connections = count(arguments.next(), "--max-connections")?
+            }
+            "--request-log" => {
+                let path = arguments.next().ok_or("--request-log needs a file")?;
+                let log = log::RequestLog::open(path.as_ref())
+                    .map_err(|error| format!("cannot open request log '{path}': {error}"))?;
+                options.request_log = Some(log);
+            }
             "--verbose" => options.verbose = true,
             other => return Err(format!("unknown argument '{other}'\n{USAGE}")),
         }
@@ -66,7 +79,17 @@ fn serve(arguments: &[String]) -> Result<(), String> {
             recipes.display()
         ));
     }
-    server::run(Library::new(recipes), options).map_err(|error| format!("server failed: {error}"))
+    server::run(Library::new(recipes, max_versions), options)
+        .map_err(|error| format!("server failed: {error}"))
+}
+
+/// A positive number given to option `name`.
+fn count(value: Option<&String>, name: &str) -> Result<usize, String> {
+    let value = value.ok_or(format!("{name} needs a value"))?;
+    match value.parse() {
+        Ok(count) if count > 0 => Ok(count),
+        _ => Err(format!("{name} must be a positive number, not '{value}'")),
+    }
 }
 
 fn convert(arguments: &[String]) -> Result<(), String> {

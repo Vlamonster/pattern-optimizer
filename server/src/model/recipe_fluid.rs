@@ -1,4 +1,5 @@
 use {
+    crate::model::intern::{self, Text},
     serde::{Deserialize, Serialize},
     std::fmt::{Display, Formatter},
 };
@@ -8,12 +9,12 @@ use {
 #[allow(unused)]
 pub struct RecipeFluid {
     /// Localized name of the fluid.
-    #[serde(rename = "lN")]
-    pub localized_name: String,
+    #[serde(rename = "lN", deserialize_with = "intern::text")]
+    pub localized_name: Text,
 
     /// Fluid registry ID.
-    #[serde(rename = "id")]
-    pub id: String,
+    #[serde(rename = "id", deserialize_with = "intern::text")]
+    pub id: Text,
 
     /// Fluid amount in liters.
     #[serde(rename = "a")]

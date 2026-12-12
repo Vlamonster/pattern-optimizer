@@ -1,10 +1,10 @@
 use {
-    crate::model::{FurnaceRecipe, GregTechMachine},
+    crate::model::{FurnaceRecipe, GregTechMachine, GregTechRecipe, intern},
     serde::{Deserialize, Serialize},
     std::{
         fmt::{Display, Formatter},
         fs::File,
-        io::{BufReader, BufWriter},
+        io::BufWriter,
         path::Path,
     },
 };
@@ -17,6 +17,10 @@ pub struct RecipeDatabase {
 
     /// Smelting recipes.
     pub smelting: Vec<FurnaceRecipe>,
+
+    /// The smelting recipes as the Multi Smelter runs them, converted once when loading.
+    #[serde(skip)]
+    pub smelter: GregTechMachine,
 }
 
 /// A recipe file: either a database written by `convert`, or a raw RecEx export with all its `sources`.
@@ -44,12 +48,16 @@ enum Source {
 impl RecipeDatabase {
     /// Reads a recipe file, either format.
     pub fn load(path: &Path) -> Result<RecipeDatabase, String> {
-        let file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let file: RecipeFile = serde_json::from_reader(BufReader::new(file))
-            .map_err(|error| format!("{}: {error}", path.display()))?;
+        // Parsing from memory is about twice as fast as from a reader; the text is dropped right after.
+        let text = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let file: Result<RecipeFile, _> = serde_json::from_slice(&text);
+        drop(text);
+        intern::finish();
+        let file = file.map_err(|error| format!("{}: {error}", path.display()))?;
         let mut database = RecipeDatabase {
             machines: file.machines,
             smelting: file.smelting,
+            smelter: GregTechMachine::default(),
         };
         for source in file.sources {
             match source {
@@ -61,6 +69,12 @@ impl RecipeDatabase {
         if database.machines.is_empty() {
             return Err(format!("{}: no GregTech recipes found", path.display()));
         }
+        database.smelter = GregTechMachine {
+            name: "Multi Smelter".to_string(),
+            recipes: database.smelting.iter().map(GregTechRecipe::from).collect(),
+        };
+        database.machines.shrink_to_fit();
+        database.smelting.shrink_to_fit();
         Ok(database)
     }
 

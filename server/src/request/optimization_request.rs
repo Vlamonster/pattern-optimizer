@@ -1,15 +1,12 @@
 use {
     crate::{
         error::Error,
-        model::{GregTechRecipe, RecipeDatabase},
+        model::{GregTechMachine, GregTechRecipe, RecipeDatabase},
         request::{MachineConfiguration, RequestItem},
     },
     itertools::Itertools,
     serde::Deserialize,
-    std::{
-        fmt::{Display, Formatter},
-        ops::{BitAnd, BitOr},
-    },
+    std::fmt::{Display, Formatter},
 };
 
 /// Represents a crafting or processing request sent by the client to the server.
@@ -54,33 +51,16 @@ fn default_version() -> String {
 }
 
 impl OptimizationRequest {
+    /// Whether every pattern entry is an ingredient (inputs) or product (outputs) of the recipe.
     fn matches(&self, recipe: &GregTechRecipe) -> bool {
-        self.inputs
-            .iter()
-            .all(|request_item| {
-                recipe
-                    .item_inputs
-                    .iter()
-                    .any(|recipe_item| request_item == recipe_item)
-                    .bitor(
-                        recipe
-                            .fluid_inputs
-                            .iter()
-                            .any(|recipe_fluid| request_item == recipe_fluid),
-                    )
-            })
-            .bitand(self.outputs.iter().all(|request_item| {
-                recipe
-                    .item_outputs
-                    .iter()
-                    .any(|recipe_item| request_item == recipe_item)
-                    .bitor(
-                        recipe
-                            .fluid_outputs
-                            .iter()
-                            .any(|recipe_fluid| request_item == recipe_fluid),
-                    )
-            }))
+        // Outputs first: they tell recipes apart sooner than inputs, which are often shared.
+        self.outputs.iter().all(|entry| {
+            recipe.item_outputs.iter().any(|item| entry == item)
+                || recipe.fluid_outputs.iter().any(|fluid| entry == fluid)
+        }) && self.inputs.iter().all(|entry| {
+            recipe.item_inputs.iter().any(|item| entry == item)
+                || recipe.fluid_inputs.iter().any(|fluid| entry == fluid)
+        })
     }
 
     /// Whether every input the recipe consumes is in the pattern, so the pattern is that recipe and not just a
@@ -109,42 +89,32 @@ impl OptimizationRequest {
             return Err(Error::EmptyPattern);
         }
 
-        let smelting: Vec<GregTechRecipe> = if self
+        let maps: Vec<&GregTechMachine> = self
             .machine
             .recipes
             .iter()
-            .any(|map| map == "Multi Smelter")
-        {
-            recipe_database
-                .smelting
-                .iter()
-                .map(GregTechRecipe::from)
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let maps = recipe_database
-            .machines
-            .iter()
-            .filter(|machine| self.machine.recipes.contains(&machine.name))
-            .map(|machine| (machine.name.as_str(), &machine.recipes[..]));
-        let maps: Vec<(&str, &[GregTechRecipe])> = (!smelting.is_empty())
-            .then_some(("Multi Smelter", &smelting[..]))
-            .into_iter()
-            .chain(maps)
+            .filter_map(|name| {
+                if name == "Multi Smelter" {
+                    return Some(&recipe_database.smelter);
+                }
+                recipe_database
+                    .machines
+                    .iter()
+                    .find(|machine| &machine.name == name)
+            })
             .collect();
         if maps.is_empty() {
             return Err(Error::MachineNotFound);
         }
 
         let mut best: Option<(u8, &str, &GregTechRecipe)> = None;
-        for (map, recipes) in maps {
-            for recipe in recipes.iter().filter(|recipe| self.matches(recipe)) {
+        for machine in maps {
+            for recipe in machine.recipes.iter().filter(|recipe| self.matches(recipe)) {
                 let rank = u8::from(self.covers(recipe)) * 2 + u8::from(recipe.enabled);
                 if best.is_none_or(|(best_rank, ..)| rank > best_rank) {
-                    best = Some((rank, map, recipe));
+                    best = Some((rank, machine.name.as_str(), recipe));
                     if rank == 3 {
-                        return Ok((map.to_string(), recipe.clone()));
+                        return Ok((machine.name.clone(), recipe.clone()));
                     }
                 }
             }

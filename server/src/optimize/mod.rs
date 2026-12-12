@@ -145,26 +145,26 @@ pub fn pattern(
         .collect();
 
     let item = |item: &RecipeItem, meta: u64| -> Result<OptimizedItem, Error> {
-        let id = item.id.clone().ok_or_else(|| {
+        let id = item.id.as_deref().map(str::to_string).ok_or_else(|| {
             let name = item.localized_name.as_deref().unwrap_or("an unnamed item");
             Error::IncompleteRecipe(format!("{name} has no registry id"))
         })?;
         Ok(OptimizedItem {
-            ln: item.localized_name.clone().unwrap_or_else(|| id.clone()),
+            ln: item.localized_name.as_deref().unwrap_or(&id).to_string(),
             id,
             amount: (item.amount * factor).max(1),
             meta,
-            nbt: item.nbt.clone().unwrap_or_default(),
+            nbt: item.nbt.as_deref().unwrap_or_default().to_string(),
             fluid: None,
         })
     };
     let fluid = |fluid: &RecipeFluid| OptimizedItem {
         id: "ae2fc:fluid_drop".to_string(),
-        ln: fluid.localized_name.clone(),
+        ln: fluid.localized_name.to_string(),
         amount: fluid.amount * factor,
         meta: 0,
         nbt: format!("{{Fluid: \"{}\"}}", fluid.id),
-        fluid: Some(fluid.id.clone()),
+        fluid: Some(fluid.id.to_string()),
     };
 
     let mut inputs = Vec::new();

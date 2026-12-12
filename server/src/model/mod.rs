@@ -1,6 +1,7 @@
 pub mod furnace_recipe;
 pub mod gregtech_machine;
 pub mod gregtech_recipe;
+pub mod intern;
 pub mod library;
 pub mod recipe_database;
 pub mod recipe_fluid;

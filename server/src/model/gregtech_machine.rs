@@ -5,7 +5,7 @@ use {
 };
 
 /// A machine and its processing recipes.
-#[derive(Deserialize, Serialize, Debug)]
+#[derive(Deserialize, Serialize, Debug, Default)]
 pub struct GregTechMachine {
     /// Machine name or identifier.
     #[serde(rename = "n")]
@@ -13,7 +13,7 @@ pub struct GregTechMachine {
 
     /// Recipes this machine can perform.
     #[serde(rename = "recs")]
-    pub recipes: Vec<GregTechRecipe>,
+    pub recipes: Box<[GregTechRecipe]>,
 }
 
 impl Display for GregTechMachine {
