@@ -314,6 +314,11 @@ local machines = {
         coilTier = Cupronickel,
         glassTier = HV,
     },
+    ["lcr"] = {
+        id = "Large Chemical Reactor",
+        recipes = {"Large Chemical Reactor"},
+        voltage = EU[LV],
+    },
     ["macerator"] = {
         id = "Industrial Maceration Stack",
         recipes = {"Macerator"},
