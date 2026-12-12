@@ -1,3 +1,4 @@
 target/
 # Release downloads: ./fetch-recipes.sh
 server/recipes/
+.idea/
