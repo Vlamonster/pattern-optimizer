@@ -266,6 +266,26 @@ test("setup problems stop before connecting", function()
     end
 end)
 
+test("--slots limits the slots that are touched", function()
+    local patterns = extruderPatterns()
+    patterns[2] = copy(patterns[1])
+    patterns[3] = copy(patterns[1])
+    local result = run({"run", "extruder", "--slots", "2-3"}, {patterns = patterns, replies = {reply(), reply()}})
+    check(result.exit == 0, "exit code", result)
+    check(#result.requests == 2, #result.requests .. " requests", result)
+    check(result.patterns[1].inputs[1].size == 1, "slot 1 untouched", result)
+    check(result.patterns[2].inputs[1].size == 22 and result.patterns[3].inputs[1].size == 22, "slots 2 and 3", result)
+
+    local single = run({"run", "extruder", "-S", "1,3"}, {patterns = patterns, replies = {reply(), reply()}})
+    check(#single.requests == 2 and single.patterns[2].inputs[1].size == 1, "1,3 skips 2", single)
+
+    for _, bad in ipairs({"0", "37", "5-2", "a", "1,,x"}) do
+        local refused = run({"run", "extruder", "--slots", bad}, {patterns = patterns})
+        check(refused.exit == 1 and refused.connections == 0, "--slots " .. bad .. " accepted", refused)
+        check(refused.text:find("--slots must be slot numbers", 1, true), "--slots " .. bad .. ": message", refused)
+    end
+end)
+
 test("list shows the machines", function()
     local result = run({"list"}, {})
     check(result.exit == 0, "exit code", result)

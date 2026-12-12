@@ -267,8 +267,29 @@ local function handleItems(kind, items, slot, previousCount)
     end
 end
 
+-- The slots given with --slots ("3", "10,12" or "10-12"), as a set; nil for all slots.
+local function parseSlots(text)
+    if not text then return nil end
+    local slots = {}
+    for part in text:gmatch("[^,]+") do
+        local first, last = part:match("^%s*(%d+)%s*%-%s*(%d+)%s*$")
+        if not first then first = part:match("^%s*(%d+)%s*$"); last = first end
+        first, last = tonumber(first), tonumber(last)
+        if not first or first < 1 or last > MAX_SLOT or first > last then return nil, part end
+        for slot = first, last do slots[slot] = true end
+    end
+    return slots
+end
+
 -- Stops before connecting when something the run needs is missing.
 local function checkSetup()
+    if args.slots then
+        local slots, bad = parseSlots(args.slots)
+        if not slots then
+            fail(string.format("--slots must be slot numbers from 1 to %d like 3, 10,12 or 10-12, not '%s'", MAX_SLOT, tostring(bad or args.slots)))
+        end
+        args.slotSet = slots
+    end
     if not machines[args.machine] then
         fail("Machine '" .. args.machine .. "' not found in machines.lua. Use `optimize list` to view available machines")
     end
@@ -325,7 +346,7 @@ local function optimize()
 
     local optimized, failures = 0, {}
     for slot = 1, MAX_SLOT do
-        if interface.getInterfacePattern(slot) then
+        if (not args.slotSet or args.slotSet[slot]) and interface.getInterfacePattern(slot) then
             log(string.format("%s[%s SLOT %d %s]%s", RED, WHITE, slot, RED, WHITE))
             local problem
             socket, problem = optimizeSlot(socket, slot)
@@ -361,6 +382,7 @@ run:flag("-s --skip", "Skip patterning non-consumed items.")
 run:flag("-r --restore", "Restores missing outputs.")
 run:option("-t --ticks", "Run for approximately <ticks> ticks, unless the recipe requires more time.", "20")
 run:option("-m --multiplier", "Generate a pattern for <multiplier> times the base recipe without optimizing.")
+run:option("-S --slots", "Only optimize these interface slots, e.g. 3, 10,12 or 10-12.")
 parser:command("list", "Display a list of available machines."):action(listMachines)
 args = parser:parse(args)
 

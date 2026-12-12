@@ -11,12 +11,13 @@
 4. Configure machines.lua as needed.
 5. Start Optimizing:
    - `optimize list` to show available machines
-   - `optimize run [-q] [-b] [-s] [-r] [-t <ticks>] [-m <multiplier>] [-h] <machine>`
+   - `optimize run [-q] [-b] [-s] [-r] [-t <ticks>] [-m <multiplier>] [-S <slots>] [-h] <machine>`
      - `-q, --quiet`      → Suppress all output except for errors.
      - `-b, --batch`      → Run for approximately 127 ticks, unless the recipe requires more time.
      - `-t, --ticks`      → Run for approximately <ticks> ticks, unless the recipe requires more time.
      - `-m, --multiplier` → Generate a pattern for <multiplier> times the base recipe without optimizing.
-     - `-s, --skip`       → Skip patterning non-consumed items.
+     - `-S, --slots`      → Only optimize these interface slots, e.g. `3`, `10,12` or `10-12`; other patterns are not touched.
+    - `-s, --skip`       → Skip patterning non-consumed items.
      - `-r, --restore`    → Restores missing outputs.
      - `-h, --help`       → Show help information.
 
