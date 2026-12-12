@@ -23,7 +23,14 @@ for version in $versions; do
         continue
     fi
     echo "$version: downloading"
-    curl -fsSL "$RELEASES/recipes-$version/$file.xz" | xz -d > "recipes/$file.part"
+    url=$RELEASES/recipes-$version/$file.xz
+    if ! curl -fsSL -o "recipes/$file.xz" "$url"; then
+        rm -f "recipes/$file.xz"
+        echo "$version: could not download $url" >&2
+        exit 1
+    fi
+    xz -d -c "recipes/$file.xz" > "recipes/$file.part"
+    rm -f "recipes/$file.xz"
     actual=$(sha256sum "recipes/$file.part" | cut -d' ' -f1)
     if [ "$actual" != "$expected" ]; then
         rm -f "recipes/$file.part"
