@@ -46,6 +46,13 @@
        "iI": [{"lN": "Mystery", "a": 1, "m": 0}],
        "fI": [], "iO": [{"lN": "Chest", "id": "minecraft:chest", "a": 1, "m": 0}], "fO": []}
     ]}
+,
+    {"n": "Extruder", "recs": [
+      {"en": true, "dur": 32, "eut": 30, "sp": 0,
+       "iI": [{"lN": "Copper Ingot", "id": "gregtech:gt.metaitem.01", "a": 1, "m": 11035},
+              {"lN": "Extruder Shape (Rod)", "id": "gregtech:gt.metaitem.01", "a": 0, "m": 32351}],
+       "fI": [], "iO": [{"lN": "Copper Rod", "id": "gregtech:gt.metaitem.01", "a": 2, "m": 23035}], "fO": []}
+    ]}
   ],
   "smelting": [
     {"input": {"lN": "Cobblestone", "id": "minecraft:cobblestone", "a": 1, "m": 0},

@@ -62,7 +62,7 @@ fn convert_round_trips() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
         String::from_utf8_lossy(&output.stdout)
-            .contains("5 recipe maps with 9 recipes, 1 smelting recipes")
+            .contains("6 recipe maps with 10 recipes, 1 smelting recipes")
     );
 
     let output = run(&["convert", first.to_str().unwrap(), second.to_str().unwrap()]);

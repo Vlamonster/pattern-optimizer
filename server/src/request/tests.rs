@@ -14,6 +14,19 @@ fn finds_the_recipe_and_its_map() {
 }
 
 #[test]
+fn searches_every_map_with_the_name() {
+    // The fixture has two maps called "Extruder"; the copper rod recipe is in the second.
+    let copper = request(
+        json!({ "id": "Industrial Extrusion Machine", "recipes": ["Extruder"], "voltage": 2048 }),
+        json!([item(METAITEM, 11035), item(METAITEM, 32351)]),
+        json!([item(METAITEM, 23035)]),
+        json!({}),
+    );
+    let (map, recipe) = copper.query(&database()).unwrap();
+    assert_eq!((map.as_str(), recipe.duration), ("Extruder", 32));
+}
+
+#[test]
 fn prefers_recipes_the_pattern_covers() {
     // Iron and coal dust also fit the 50x recipe; with oxygen in the pattern only the 1x recipe is covered.
     let furnace = json!({ "id": "Blast Furnace", "recipes": ["Blast Furnace"], "voltage": 512 });

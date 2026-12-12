@@ -88,19 +88,20 @@ impl OptimizationRequest {
             return Err(Error::EmptyPattern);
         }
 
-        let maps: Vec<&GregTechMachine> = self
-            .machine
-            .recipes
-            .iter()
-            .filter_map(|name| {
-                if name == "Multi Smelter" {
-                    return Some(&recipe_database.smelter);
-                }
+        // Names are not unique: GTNH 2.9.2 has two recipe maps called "Cutting Machine", so take every match.
+        let smelter = std::iter::once(&recipe_database.smelter).filter(|_| {
+            self.machine
+                .recipes
+                .iter()
+                .any(|name| name == "Multi Smelter")
+        });
+        let maps: Vec<&GregTechMachine> = smelter
+            .chain(
                 recipe_database
                     .machines
                     .iter()
-                    .find(|machine| &machine.name == name)
-            })
+                    .filter(|machine| self.machine.recipes.contains(&machine.name)),
+            )
             .collect();
         if maps.is_empty() {
             return Err(Error::MachineNotFound);
