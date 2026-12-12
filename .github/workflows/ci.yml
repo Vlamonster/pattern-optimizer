@@ -1,7 +1,9 @@
 name: CI
 
 on:
+  # Branches with a pull request are tested through the pull request, so push runs only cover the main branches.
   push:
+    branches: [master, "2.9.2"]
   pull_request:
 
 env:
