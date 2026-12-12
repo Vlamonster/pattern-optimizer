@@ -25,9 +25,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: server
+      # The recipe files are release downloads, cached by their checksums.
+      - uses: actions/cache@v4
+        with:
+          path: server/recipes
+          key: recipes-${{ hashFiles('server/recipes.sha256') }}
+      - run: ./fetch-recipes.sh
       - run: cargo fmt --check
       - run: cargo clippy --all-targets
-      # Release: the recipe regression tests load every shipped recipe file.
+      # Release: the recipe regression tests load every released recipe file.
       - run: cargo test --release
       - run: cargo bench --no-run
 
@@ -46,6 +52,12 @@ jobs:
         with:
           workspaces: server
       - run: sudo apt-get update && sudo apt-get install -y gcc-multilib
+      # The recipe files are release downloads, cached by their checksums.
+      - uses: actions/cache@v4
+        with:
+          path: server/recipes
+          key: recipes-${{ hashFiles('server/recipes.sha256') }}
+      - run: ./fetch-recipes.sh
       # Runs every test with 32-bit pointers and usize, which the deployment uses.
       - run: cargo test --release --target i686-unknown-linux-gnu
       - run: cargo check --release --target armv7-unknown-linux-gnueabihf

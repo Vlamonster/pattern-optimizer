@@ -37,7 +37,8 @@ still use the formulas from before 2.9.
 
 # Layout
 - `client/`: the OpenComputers scripts (`optimize.lua`, `machines.lua` and their libraries).
-- `server/`: the optimization server (Rust) and its recipe files in `server/recipes/`.
+- `server/`: the optimization server (Rust). Its recipe files are release downloads: `./fetch-recipes.sh` puts them in
+  `server/recipes/`.
 
 # Errors
 Every failure comes back from the server as `{"error": "<message>", "code": "<kind>"}`, e.g. `recipe_not_found`,
@@ -68,7 +69,8 @@ after 10 minutes. Log fields are cut to 200 characters, so no log line can grow 
 # Tests and benchmarks
 - `cd server && cargo test --release`: unit tests for every machine, the overclock maths, pattern sizing, validation,
   the recipe library and logging; integration tests that run the real server and the command line; regression tests
-  on the shipped recipe files that also check every machine in `client/machines.lua` against the server.
+  on the released recipe files (run `./fetch-recipes.sh` first) that also check every machine in
+  `client/machines.lua` against the server.
 - `cd client && lua5.3 tests/run.lua`: the real `optimize.lua` against mocked OpenComputers components and a scripted
   server: writing patterns, fluids, NBT, errors, invalid replies, lost connections and setup problems.
 - `cd server && cargo bench`: criterion benchmarks for loading recipes and answering typical requests.
@@ -76,8 +78,20 @@ after 10 minutes. Log fields are cut to 200 characters, so no log line can grow 
 GitHub Actions runs all of this on every push and pull request (`.github/workflows/ci.yml`), together with
 `cargo fmt --check`, `cargo clippy` with warnings as errors, the tests on a 32-bit target like the ARM host, a check
 build for ARMv7, and a syntax check of every Lua file.
-Recipes are read from `recipes/recipes-<version>.json`, each version when it is first requested. To add a pack
-version, export its recipes with RecEx and convert the export:
+Recipes are read from `recipes/recipes-<version>.json`, each version when it is first requested. They are not in the
+repository: every stable GTNH release from 2.7.0 on has its own GitHub release (`recipes-<version>`) with the file
+compressed, and `recipes.sha256` lists the checksum of each. Fetch them all, or only some versions:
+```
+./fetch-recipes.sh
+./fetch-recipes.sh 2.9.2
+```
+
+To add a pack version, export its recipes with RecEx and convert the export. RecEx's `headless-export` branch can do
+this without the game: put its jar in the pack's dedicated server, start the server with `-Drecex.headless=true`, and it
+exports once it is up and then stops.
 ```
 recipe-optimizer convert RecEx-Records/<export>.json recipes/recipes-<version>.json
+xz -9 -k recipes/recipes-<version>.json
+sha256sum recipes/recipes-<version>.json   # add this line to recipes.sha256
 ```
+Then publish `recipes-<version>.json.xz` as a release tagged `recipes-<version>`.

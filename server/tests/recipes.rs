@@ -1,4 +1,4 @@
-//! The shipped recipe files: each loads, and known 2.9.2 patterns keep their results.
+//! The released recipe files (`./fetch-recipes.sh`): each loads, and known 2.9.2 patterns keep their results.
 
 use {
     recipe_optimizer::{model::RecipeDatabase, optimize, request::OptimizationRequest},
@@ -14,9 +14,7 @@ fn recipes() -> &'static Path {
 
 fn gtnh_2_9_2() -> &'static RecipeDatabase {
     static DATABASE: OnceLock<RecipeDatabase> = OnceLock::new();
-    DATABASE.get_or_init(|| {
-        RecipeDatabase::load(&recipes().join("recipes-2.9.2.json")).expect("2.9.2 recipes")
-    })
+    DATABASE.get_or_init(|| load("recipes-2.9.2.json"))
 }
 
 fn item(id: &str, damage: u64) -> Value {
@@ -50,35 +48,43 @@ fn check(machine: Value, inputs: Value, outputs: Value, expected: (u64, u64, u64
     );
 }
 
+/// The recipe file names listed in recipes.sha256; `./fetch-recipes.sh` downloads them.
+fn listed_files() -> Vec<String> {
+    let list =
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("recipes.sha256"))
+            .unwrap();
+    list.lines()
+        .filter_map(|line| line.split_whitespace().nth(1))
+        .map(|file| file.trim_start_matches('*'))
+        .map(str::to_string)
+        .collect()
+}
+
+/// Loads a listed recipe file, explaining how to get it when it is missing.
+fn load(file: &str) -> RecipeDatabase {
+    let path = recipes().join(file);
+    assert!(
+        path.exists(),
+        "{} is missing: run ./fetch-recipes.sh in server/",
+        path.display()
+    );
+    RecipeDatabase::load(&path).unwrap_or_else(|error| panic!("{error}"))
+}
+
 #[test]
-fn every_recipe_file_loads() {
-    let mut versions = 0;
-    for entry in std::fs::read_dir(recipes()).unwrap() {
-        let path = entry.unwrap().path();
-        if path
-            .extension()
-            .is_some_and(|extension| extension == "json")
-        {
-            let database = RecipeDatabase::load(&path).unwrap_or_else(|error| panic!("{error}"));
-            let recipes: usize = database
-                .machines
-                .iter()
-                .map(|machine| machine.recipes.len())
-                .sum();
-            assert!(
-                recipes > 100_000,
-                "{}: only {recipes} recipes",
-                path.display()
-            );
-            assert!(
-                database.smelter.recipes.len() > 1000,
-                "{}: smelting",
-                path.display()
-            );
-            versions += 1;
-        }
+fn every_listed_recipe_file_loads() {
+    let files = listed_files();
+    assert!(files.iter().any(|file| file == "recipes-2.9.2.json"));
+    for file in &files {
+        let database = load(file);
+        let recipes: usize = database
+            .machines
+            .iter()
+            .map(|machine| machine.recipes.len())
+            .sum();
+        assert!(recipes > 100_000, "{file}: only {recipes} recipes");
+        assert!(database.smelter.recipes.len() > 1000, "{file}: smelting");
     }
-    assert!(versions >= 4);
 }
 
 #[test]

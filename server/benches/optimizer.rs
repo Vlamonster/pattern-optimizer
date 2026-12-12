@@ -64,6 +64,11 @@ fn requests() -> Vec<(&'static str, OptimizationRequest)> {
 
 fn benchmarks(c: &mut Criterion) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(RECIPES);
+    assert!(
+        path.exists(),
+        "{} is missing: run ./fetch-recipes.sh 2.9.2 in server/",
+        path.display()
+    );
     let mut load = c.benchmark_group("load");
     load.sample_size(10);
     load.bench_function("recipes 2.9.2", |b| {
