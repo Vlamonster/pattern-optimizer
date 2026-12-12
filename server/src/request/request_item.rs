@@ -1,12 +1,10 @@
-use {
-    crate::{
-        model::{RecipeFluid, RecipeItem},
-        optimize::WILDCARD,
-        request::FluidDrop,
-    },
-    serde::Deserialize,
-    std::fmt::{Display, Formatter},
-};
+use std::fmt::{Display, Formatter};
+
+use serde::Deserialize;
+
+use crate::model::{RecipeFluid, RecipeItem};
+use crate::optimize::WILDCARD;
+use crate::request::FluidDrop;
 
 /// An input or output item in an `OptimizationRequest`.
 #[derive(Deserialize, Debug)]

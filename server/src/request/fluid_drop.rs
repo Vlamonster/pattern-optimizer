@@ -1,7 +1,6 @@
-use {
-    serde::Deserialize,
-    std::fmt::{Display, Formatter},
-};
+use std::fmt::{Display, Formatter};
+
+use serde::Deserialize;
 
 /// A fluid drop associated with an item in an `OptimizationRequest`.
 #[derive(Deserialize, Debug)]

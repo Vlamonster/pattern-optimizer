@@ -1,19 +1,14 @@
 //! Shares equal strings while a recipe file loads: a version repeats the same item ids and names hundreds of
 //! thousands of times, and storing each once saves most of its memory.
 
-use {
-    serde::{
-        Deserializer,
-        de::{self, Visitor},
-    },
-    std::{
-        cell::RefCell,
-        collections::HashSet,
-        fmt,
-        hash::{BuildHasherDefault, Hasher},
-        sync::Arc,
-    },
-};
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::fmt;
+use std::hash::{BuildHasherDefault, Hasher};
+use std::sync::Arc;
+
+use serde::Deserializer;
+use serde::de::{self, Visitor};
 
 pub type Text = Arc<str>;
 
@@ -107,7 +102,9 @@ pub fn finish() {
 
 #[cfg(test)]
 mod tests {
-    use {super::*, serde::Deserialize};
+    use serde::Deserialize;
+
+    use super::*;
 
     #[derive(Deserialize)]
     struct Item {

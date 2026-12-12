@@ -1,13 +1,11 @@
-use {
-    crate::model::{FurnaceRecipe, GregTechMachine, GregTechRecipe, intern},
-    serde::{Deserialize, Serialize},
-    std::{
-        fmt::{Display, Formatter},
-        fs::File,
-        io::BufWriter,
-        path::Path,
-    },
-};
+use std::fmt::{Display, Formatter};
+use std::fs::File;
+use std::io::BufWriter;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::{FurnaceRecipe, GregTechMachine, GregTechRecipe, intern};
 
 /// The recipes the optimizer needs: GregTech machine recipes and furnace recipes.
 #[derive(Deserialize, Serialize, Debug, Default)]

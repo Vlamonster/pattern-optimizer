@@ -1,9 +1,10 @@
-use {
-    crate::{error::Error, request::GorgeUpgrades},
-    itertools::Itertools,
-    serde::Deserialize,
-    std::fmt::{Display, Formatter},
-};
+use std::fmt::{Display, Formatter};
+
+use itertools::Itertools;
+use serde::Deserialize;
+
+use crate::error::Error;
+use crate::request::GorgeUpgrades;
 
 /// Represents the configuration of a machine, as written in machines.lua.
 #[derive(Deserialize, Debug)]
@@ -130,6 +131,26 @@ pub struct Power {
     pub amperage: u64,
     /// Sum of the hatch voltages (`getMaxInputVoltage`); most parallels scale with its tier.
     pub voltage_sum: u64,
+    /// Number of energy hatches.
+    pub hatches: u64,
+    /// The amperage was set in machines.lua: multi-amp hatches, which GregTech treats as exotic.
+    pub multi_amp: bool,
+}
+
+impl Power {
+    /// The amperage the hatches can take: 2A per regular hatch, or the configured amperage of multi-amp hatches.
+    pub fn max_amperage(&self) -> u64 {
+        if self.multi_amp {
+            self.amperage
+        } else {
+            2 * self.hatches
+        }
+    }
+
+    /// The total EU/t of all hatches (`getMaxInputEu`).
+    pub fn total(&self) -> u64 {
+        self.voltage.saturating_mul(self.max_amperage())
+    }
 }
 
 impl MachineConfiguration {
@@ -149,12 +170,16 @@ impl MachineConfiguration {
                 voltage,
                 amperage,
                 voltage_sum: voltage * hatches,
+                hatches,
+                multi_amp: self.amperage.is_some(),
             })
         } else if self.energy_usage > 0 {
             Ok(Power {
                 voltage: self.energy_usage,
                 amperage: 1,
                 voltage_sum: self.energy_usage,
+                hatches: 1,
+                multi_amp: false,
             })
         } else {
             Err(Error::InvalidConfiguration(format!(

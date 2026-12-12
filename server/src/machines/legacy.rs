@@ -1,10 +1,8 @@
 //! The GT++ and BartWorks controllers that GTNH 2.9 replaced. Existing ones keep working with their old numbers,
 //! often under the same name as their replacement; machines.lua marks them with `legacy = true`.
 
-use {
-    super::{Context, processing},
-    crate::gt::Setup,
-};
+use super::{Context, processing};
+use crate::gt::Setup;
 
 /// Machines that only exist as legacy controllers, whatever machines.lua says.
 pub fn always_legacy(id: &str) -> bool {

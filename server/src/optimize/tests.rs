@@ -1,12 +1,9 @@
-use {
-    super::{Batch, WILDCARD, batch, pattern},
-    crate::{
-        error::Error,
-        request::OptimizationRequest,
-        test_support::{METAITEM, database, extruder_request, fluid, item, request},
-    },
-    serde_json::json,
-};
+use serde_json::json;
+
+use super::{Batch, WILDCARD, batch, pattern};
+use crate::error::Error;
+use crate::request::OptimizationRequest;
+use crate::test_support::{METAITEM, database, extruder_request, fluid, item, request};
 
 fn optimize(request: &OptimizationRequest) -> Result<(Batch, super::OptimizedPattern), Error> {
     let (map, recipe) = request.query(&database())?;

@@ -1,8 +1,8 @@
-use {
-    crate::model::intern::{self, Text},
-    serde::{Deserialize, Serialize},
-    std::fmt::{Display, Formatter},
-};
+use std::fmt::{Display, Formatter};
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::intern::{self, Text};
 
 /// An item in a recipe, including amount, metadata, and optional NBT.
 #[derive(Deserialize, Serialize, Debug, Clone)]

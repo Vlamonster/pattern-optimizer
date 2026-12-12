@@ -1,26 +1,28 @@
 //! How each multiblock processes a recipe, as GregTech parameters (see [`Setup`]).
 //!
-//! Numbers follow GT5-Unofficial 5.09.54.277 (GTNH 2.9.2). Tiers in the configuration use the numbering of
-//! machines.lua: voltage tiers ULV = 0, LV = 1, ...; coils Cupronickel = 1, ...; item pipe casings Tin = 1, ...
+//! Numbers follow GT5-Unofficial 5.09.54.277 (GTNH 2.9.2), and [`older`] the machines of GTNH 2.7 and 2.8. Tiers in
+//! the configuration use the numbering of machines.lua: voltage tiers ULV = 0, LV = 1, ...; coils Cupronickel = 1,
+//! ...; item pipe casings Tin = 1, ...
 
 mod godforge;
 mod heat;
 mod legacy;
+mod older;
 mod processing;
 mod special;
 #[cfg(test)]
 mod tests;
 
-use crate::{
-    error::Error,
-    gt::{self, Setup},
-    model::GregTechRecipe,
-    request::{MachineConfiguration, Power},
-};
+use crate::error::Error;
+use crate::gt::{self, Logic, Pack, Setup};
+use crate::model::GregTechRecipe;
+use crate::request::{MachineConfiguration, Power};
 
 /// What a machine function gets to decide its [`Setup`].
 pub struct Context<'a> {
     pub machine: &'a MachineConfiguration,
+    /// The GTNH release the recipes are from.
+    pub pack: Pack,
     pub power: Power,
     /// `GTUtility.getTier(getMaxInputVoltage())`, the tier most parallels scale with.
     pub tier: u64,
@@ -29,16 +31,50 @@ pub struct Context<'a> {
     pub recipe: &'a GregTechRecipe,
 }
 
+/// How a machine hands its energy hatches to the processing logic (`setProcessingLogicPower`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Feed {
+    /// `MTEMultiBlockBase`: the hatch voltage at the working amperage. From GTNH 2.8 on one regular hatch counts as
+    /// 1A and more hatches as 2A each. In GTNH 2.7 a single hatch also gives its 2A, so twice the parallels fit its
+    /// power, but without amperage overclocks: overclocks stop at the hatch's voltage tier.
+    Hatches,
+    /// The sum of the hatch voltages rounded up to a voltage tier, at 1A: GT++ machines in GTNH 2.7.
+    RoundedUp,
+    /// The total EU/t of all hatches at 1A (`getMaxInputEu`).
+    Total,
+}
+
 impl Context<'_> {
+    fn logic(&self) -> Logic {
+        self.pack.logic()
+    }
+
     /// A machine with the default processing logic at this machine's power.
     fn setup(&self, max_parallel: u64, speed: f64, eu: f64) -> Setup {
-        Setup::new(
-            max_parallel,
-            speed,
-            eu,
-            self.power.voltage,
-            self.power.amperage,
-        )
+        self.fed(Feed::Hatches, max_parallel, speed, eu)
+    }
+
+    /// A machine with the default processing logic, given its hatches the `feed` way.
+    fn fed(&self, feed: Feed, max_parallel: u64, speed: f64, eu: f64) -> Setup {
+        let power = self.power;
+        match feed {
+            Feed::Hatches if self.logic() == Logic::Gt50 => {
+                let single = power.hatches == 1 && !power.multi_amp;
+                let amperage = if single { 2 } else { power.amperage };
+                let mut setup = Setup::new(max_parallel, speed, eu, power.voltage, amperage);
+                setup.amperage_oc = !single;
+                setup
+            }
+            Feed::Hatches => Setup::new(max_parallel, speed, eu, power.voltage, power.amperage),
+            Feed::RoundedUp => Setup::new(
+                max_parallel,
+                speed,
+                eu,
+                gt::round_up_voltage(power.voltage_sum),
+                1,
+            ),
+            Feed::Total => Setup::new(max_parallel, speed, eu, power.total(), 1),
+        }
     }
 
     /// Voltage tier of the recipe (`GTUtility.getTier(recipe.mEUt)`).
@@ -52,8 +88,29 @@ impl Context<'_> {
     }
 }
 
-/// The GregTech parameters of `machine` for `recipe`, found in recipe map `map`.
+/// The GregTech parameters of `machine` for `recipe`, found in recipe map `map`, as in GTNH 2.9.
 pub fn setup(
+    machine: &MachineConfiguration,
+    map: &str,
+    recipe: &GregTechRecipe,
+) -> Result<Setup, Error> {
+    setup_for(Pack::LATEST, machine, map, recipe)
+}
+
+/// The GregTech parameters of `machine` for `recipe`, found in recipe map `map`, as in GTNH release `pack`.
+pub fn setup_for(
+    pack: Pack,
+    machine: &MachineConfiguration,
+    map: &str,
+    recipe: &GregTechRecipe,
+) -> Result<Setup, Error> {
+    let mut setup = machine_setup(pack, machine, map, recipe)?;
+    setup.logic = pack.logic();
+    Ok(setup)
+}
+
+fn machine_setup(
+    pack: Pack,
     machine: &MachineConfiguration,
     map: &str,
     recipe: &GregTechRecipe,
@@ -64,21 +121,31 @@ pub fn setup(
             voltage: i32::MAX as u64,
             amperage: 1,
             voltage_sum: 8,
+            hatches: 1,
+            multi_amp: false,
         }),
         "Helioflare Power Forge" | "Helioflux Melting Core" => Power {
             voltage: 0,
             amperage: 1,
             voltage_sum: 0,
+            hatches: 1,
+            multi_amp: false,
         },
         _ => machine.power()?,
     };
     let context = Context {
         machine,
+        pack,
         power,
         tier: gt::tier(power.voltage_sum).max(0) as u64,
         map,
         recipe,
     };
+
+    if !pack.at_least(9, 0) {
+        let setup = older::setup(&context)?;
+        return Ok(apply_overrides(&context, setup));
+    }
 
     if machine.legacy || legacy::always_legacy(&machine.id) {
         let setup = legacy::setup(&machine.id, &context).ok_or_else(|| {

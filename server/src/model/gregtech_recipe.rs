@@ -1,9 +1,9 @@
-use {
-    crate::model::{FurnaceRecipe, RecipeFluid, RecipeItem},
-    itertools::Itertools,
-    serde::{Deserialize, Deserializer, Serialize},
-    std::fmt::{Display, Formatter},
-};
+use std::fmt::{Display, Formatter};
+
+use itertools::Itertools;
+use serde::{Deserialize, Deserializer, Serialize};
+
+use crate::model::{FurnaceRecipe, RecipeFluid, RecipeItem};
 
 /// A machine processing recipe, including inputs, outputs, and processing details.
 #[derive(Deserialize, Serialize, Debug, Clone)]

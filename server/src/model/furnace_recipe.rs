@@ -1,8 +1,8 @@
-use {
-    crate::model::RecipeItem,
-    serde::{Deserialize, Serialize},
-    std::fmt::{Display, Formatter},
-};
+use std::fmt::{Display, Formatter};
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::RecipeItem;
 
 /// A smelting recipe with one input and one output item.
 #[derive(Deserialize, Serialize, Debug)]

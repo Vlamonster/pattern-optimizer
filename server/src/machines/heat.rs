@@ -1,12 +1,8 @@
 //! Coil machines: blast furnaces, the alloy smelters, the dehydrator and the multi smelter.
 
-use {
-    super::Context,
-    crate::{
-        error::Error,
-        gt::{self, HEAT_OVERCLOCK_THRESHOLD, Heat, Setup, coil_heat},
-    },
-};
+use super::{Context, Feed};
+use crate::error::Error;
+use crate::gt::{self, HEAT_OVERCLOCK_THRESHOLD, Heat, Setup, coil_heat};
 
 /// Heat from the recipe's special value; overclocks, discounts and refuses recipes that are too hot.
 fn recipe_heat(machine: i64, recipe: i64) -> Heat {
@@ -45,12 +41,15 @@ pub fn utupu_tanuri(context: &Context) -> Setup {
 
 /// Mega Alloy Blast Smelter: 256 parallels, runs on the total EU/t of its hatches at 1A.
 ///
-/// From the 4th coil tier on (TPV) every coil tier is 5% faster. Every coil tier above the recipe tier
-/// (Cupronickel counts as LV) takes 5% off the EU/t. The glass must be at least the recipe's voltage tier.
+/// From the 4th coil tier on (TPV) every coil tier is 5% faster; before GTNH 2.9 the glass limits that bonus too
+/// (at most glass tier - 2). Every coil tier above the recipe tier (Cupronickel counts as LV) takes 5% off the EU/t.
+/// The glass must be at least the recipe's voltage tier; from GTNH 2.8.1 on UMV glass takes every recipe.
 pub fn mega_alloy_blast_smelter(context: &Context) -> Result<Setup, Error> {
+    const UMV: i64 = 12;
     let recipe_tier = context.recipe_tier();
     let glass = context.machine.glass_tier as i64;
-    if glass < recipe_tier {
+    let any_recipe = context.pack.at_least(8, 1) && glass >= UMV;
+    if glass < recipe_tier && !any_recipe {
         return Err(Error::TierTooLow {
             what: "Glass",
             provided: glass,
@@ -58,7 +57,11 @@ pub fn mega_alloy_blast_smelter(context: &Context) -> Result<Setup, Error> {
         });
     }
     let coil = context.coil_level();
-    let speed_bonus = coil - 3;
+    let speed_bonus = if context.pack.at_least(9, 0) {
+        coil - 3
+    } else {
+        (coil - 3).min(glass - 2)
+    };
     let duration_modifier = if speed_bonus > 0 {
         1.0 - 0.05 * speed_bonus as f64
     } else {
@@ -71,15 +74,9 @@ pub fn mega_alloy_blast_smelter(context: &Context) -> Result<Setup, Error> {
         0.95f64.powi(discount_tiers as i32)
     };
 
-    let power = context.power;
-    let mut setup = Setup::new(
-        256,
-        1.0,
-        eu,
-        power.voltage.saturating_mul(power.amperage),
-        1,
-    )
-    .unlimited_tier_skips();
+    let mut setup = context
+        .fed(Feed::Total, 256, 1.0, eu)
+        .unlimited_tier_skips();
     setup.duration_modifier = duration_modifier;
     Ok(setup)
 }

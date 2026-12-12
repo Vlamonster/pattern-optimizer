@@ -1,8 +1,8 @@
-use {
-    crate::model::GregTechRecipe,
-    serde::{Deserialize, Serialize},
-    std::fmt::{Display, Formatter},
-};
+use std::fmt::{Display, Formatter};
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::GregTechRecipe;
 
 /// A machine and its processing recipes.
 #[derive(Deserialize, Serialize, Debug, Default)]

@@ -1,11 +1,8 @@
-use {
-    recipe_optimizer::{
-        log,
-        model::{Library, RecipeDatabase},
-        server,
-    },
-    std::{path::PathBuf, process::ExitCode},
-};
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use recipe_optimizer::model::{Library, RecipeDatabase};
+use recipe_optimizer::{log, server};
 
 const USAGE: &str = "\
 Usage:

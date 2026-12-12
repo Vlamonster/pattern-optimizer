@@ -1,10 +1,12 @@
 //! Each machine's parameters at one EV hatch (2048 V, voltage tier 4), checked against GT 5.09.54.277.
 
-use {
-    super::setup,
-    crate::{error::Error, gt::Setup, model::GregTechRecipe, request::MachineConfiguration},
-    serde_json::{Value, json},
-};
+use serde_json::{Value, json};
+
+use super::setup;
+use crate::error::Error;
+use crate::gt::{Pack, Setup};
+use crate::model::GregTechRecipe;
+use crate::request::MachineConfiguration;
 
 fn machine(config: Value) -> MachineConfiguration {
     let mut config = config;
@@ -549,4 +551,283 @@ fn no_configuration_panics() {
             }
         }
     }
+}
+
+fn setup_in(pack: &str, config: Value, map: &str) -> Result<Setup, Error> {
+    super::setup_for(Pack::parse(pack), &machine(config), map, &recipe(30, 0))
+}
+
+#[track_caller]
+fn check_in(pack: &str, config: Value, parallel: u64, speed: f64, eu: f64) {
+    let label = format!("{pack} {config}");
+    let setup = setup_in(pack, config, "").unwrap_or_else(|error| panic!("{label}: {error}"));
+    assert_eq!(setup.max_parallel, parallel, "{label}: parallels");
+    assert!(
+        (1.0 / setup.duration_modifier - speed).abs() < 1e-6,
+        "{label}: speed {}",
+        1.0 / setup.duration_modifier
+    );
+    assert!(
+        (setup.eu_modifier - eu).abs() < 1e-6,
+        "{label}: EU {}",
+        setup.eu_modifier
+    );
+}
+
+/// The GT++ machines of GTNH 2.7 and 2.8 at an EV hatch (tier 4), checked against GT 5.09.50.119 and 5.09.51.482.
+#[test]
+fn gt_plus_plus_machines_before_2_9() {
+    for pack in ["2.7.4", "2.8.4"] {
+        check_in(
+            pack,
+            json!({"id": "Industrial Material Press"}),
+            16,
+            6.0,
+            1.0,
+        );
+        check_in(
+            pack,
+            json!({"id": "Industrial Extrusion Machine"}),
+            16,
+            3.5,
+            1.0,
+        );
+        check_in(
+            pack,
+            json!({"id": "Industrial Wire Factory"}),
+            16,
+            3.0,
+            0.75,
+        );
+        check_in(
+            pack,
+            json!({"id": "Industrial Cutting Factory"}),
+            16,
+            3.0,
+            0.75,
+        );
+        check_in(
+            pack,
+            json!({"id": "Industrial Sledgehammer", "tier": 2}),
+            64,
+            2.0,
+            1.0,
+        );
+        check_in(
+            pack,
+            json!({"id": "Industrial Maceration Stack", "tier": 1}),
+            8,
+            1.6,
+            1.0,
+        );
+        check_in(
+            pack,
+            json!({"id": "Industrial Maceration Stack", "tier": 2}),
+            32,
+            1.6,
+            1.0,
+        );
+        check_in(
+            pack,
+            json!({"id": "Industrial Mixing Machine"}),
+            32,
+            3.5,
+            1.0,
+        );
+        check_in(pack, json!({"id": "Industrial Centrifuge"}), 24, 2.25, 0.9);
+        check_in(pack, json!({"id": "Industrial Electrolyzer"}), 8, 2.8, 0.9);
+        check_in(pack, json!({"id": "Ore Washing Plant"}), 16, 5.0, 1.0);
+        check_in(pack, json!({"id": "Large Sifter"}), 16, 5.0, 0.75);
+        check_in(pack, json!({"id": "Large Thermal Refinery"}), 32, 2.5, 0.8);
+        check_in(pack, json!({"id": "Big Barrel Brewery"}), 16, 1.5, 1.0);
+        check_in(
+            pack,
+            json!({"id": "Large Electric Compressor"}),
+            8,
+            2.0,
+            0.9,
+        );
+        check_in(pack, json!({"id": "Volcanus"}), 8, 2.2, 0.9);
+        check_in(pack, json!({"id": "Utupu-Tanuri"}), 4, 2.2, 0.5);
+        check_in(
+            pack,
+            json!({"id": "Industrial Autoclave", "itemPipeCasingTier": 3, "pipeCasingTier": 3, "coilTier": 2}),
+            36,
+            1.5,
+            0.75,
+        );
+        check_in(
+            pack,
+            json!({"id": "Magnetic Flux Exhibitor", "tier": 1}),
+            8,
+            1.1,
+            0.8,
+        );
+        check_in(pack, json!({"id": "Mega Chemical Reactor"}), 256, 1.0, 1.0);
+        check_in(
+            pack,
+            json!({"id": "Mega Distillation Tower"}),
+            256,
+            1.0,
+            1.0,
+        );
+    }
+
+    // Changed in 2.8.
+    check_in("2.7.4", json!({"id": "Cryogenic Freezer"}), 4, 2.0, 1.0);
+    check_in("2.8.4", json!({"id": "Cryogenic Freezer"}), 8, 2.2, 0.9);
+    check_in(
+        "2.7.4",
+        json!({"id": "Industrial Coke Oven", "tier": 2}),
+        24,
+        1.0,
+        0.84,
+    );
+    check_in(
+        "2.8.4",
+        json!({"id": "Industrial Coke Oven", "tier": 2}),
+        30,
+        1.0,
+        0.84,
+    );
+    // 2.7 Lathe: Brass pipes (1 parallel, 0.8) + 2 per voltage tier, speed (0.8 + tier) / 4.
+    check_in(
+        "2.7.4",
+        json!({"id": "Industrial Precision Lathe", "itemPipeCasingTier": 2}),
+        9,
+        1.2,
+        0.8,
+    );
+    check_in(
+        "2.8.4",
+        json!({"id": "Industrial Precision Lathe", "itemPipeCasingTier": 2}),
+        16,
+        4.0,
+        0.8,
+    );
+    // The arc furnace's 8 parallels per slice were only for plasma from 2.7.1 on.
+    check_in(
+        "2.7.0",
+        json!({"id": "High Current Industrial Arc Furnace", "width": 1}),
+        32,
+        3.5,
+        1.0,
+    );
+    check_in(
+        "2.7.4",
+        json!({"id": "High Current Industrial Arc Furnace", "width": 1}),
+        4,
+        3.5,
+        1.0,
+    );
+}
+
+#[test]
+fn power_before_2_9() {
+    // GT++ machines in 2.7: 1A of the summed hatch voltages rounded up to a tier (two EV hatches: IV).
+    let press = setup_in(
+        "2.7.4",
+        json!({"id": "Industrial Material Press", "hatches": 2}),
+        "",
+    )
+    .unwrap();
+    assert_eq!((press.voltage, press.amperage), (8192, 1));
+    // From 2.8: like every multiblock, two hatches at 2A each.
+    let press = setup_in(
+        "2.8.4",
+        json!({"id": "Industrial Material Press", "hatches": 2}),
+        "",
+    )
+    .unwrap();
+    assert_eq!(
+        (press.voltage, press.amperage, press.amperage_oc),
+        (2048, 4, true)
+    );
+
+    // A single regular hatch on a GregTech multiblock: 2A without amperage overclocks in 2.7, 1A from 2.8.
+    let freezer = setup_in("2.7.4", json!({"id": "Vacuum Freezer"}), "").unwrap();
+    assert_eq!((freezer.amperage, freezer.amperage_oc), (2, false));
+    let freezer = setup_in("2.8.4", json!({"id": "Vacuum Freezer"}), "").unwrap();
+    assert_eq!((freezer.amperage, freezer.amperage_oc), (1, true));
+}
+
+#[test]
+fn a_single_hatch_fits_twice_the_parallels_in_2_7() {
+    // A machine on the standard power with one EV hatch and room for 16 parallels of a 512 EU/t recipe: its 2A
+    // (4096 EU/t) fit 8 in 2.7, the 1A of later versions 4. (Mega machines run on the total EU/t in every version.)
+    let run_in = |pack| {
+        let mut setup = setup_in(pack, json!({"id": "Vacuum Freezer"}), "").unwrap();
+        setup.max_parallel = 16;
+        setup.run(512, 100, u64::MAX).unwrap()
+    };
+    assert_eq!(run_in("2.7.4").parallel, 8);
+    assert_eq!(run_in("2.8.4").parallel, 4);
+    assert_eq!(run_in("2.9.2").parallel, 4);
+}
+
+#[test]
+fn special_machines_before_2_9() {
+    // Laser engraver: 300% without an overclock limit until 2.7.2, then 350% up to the laser tier + 1.
+    check_in(
+        "2.7.2",
+        json!({"id": "Hyper-Intensity Laser Engraver", "laserAmperage": 64}),
+        64,
+        3.0,
+        0.8,
+    );
+    check_in(
+        "2.7.4",
+        json!({"id": "Hyper-Intensity Laser Engraver", "laserAmperage": 64}),
+        64,
+        3.5,
+        0.8,
+    );
+    let early = setup_in(
+        "2.7.2",
+        json!({"id": "Hyper-Intensity Laser Engraver", "laserTier": 5}),
+        "",
+    )
+    .unwrap();
+    assert_eq!(early.max_overclocks, None);
+    let late = setup_in(
+        "2.8.4",
+        json!({"id": "Hyper-Intensity Laser Engraver", "laserTier": 5}),
+        "",
+    )
+    .unwrap();
+    assert_eq!(late.max_overclocks, Some(5));
+
+    // Multi Smelter: 2.7 with Kanthal coils (level 4) has 32 parallels at 512 ticks; 2.8 has 4 << 3.
+    check_in(
+        "2.7.4",
+        json!({"id": "Multi Smelter", "coilTier": 3}),
+        32,
+        0.25,
+        1.0 / 32.0,
+    );
+    check_in(
+        "2.8.4",
+        json!({"id": "Multi Smelter", "coilTier": 3}),
+        32,
+        1.0,
+        1.0,
+    );
+}
+
+#[test]
+fn machines_added_in_2_9_are_refused_before_it() {
+    for pack in ["2.7.4", "2.8.4"] {
+        for id in [
+            "Industrial Bending Machine",
+            "Industrial Forming Press",
+            "Industrial Chemical Bath",
+        ] {
+            let error = setup_in(pack, json!({"id": id}), "").unwrap_err();
+            assert!(
+                matches!(error, Error::UnsupportedMachine { .. }),
+                "{pack} {id}: {error}"
+            );
+        }
+    }
+    assert!(setup_in("2.9.2", json!({"id": "Industrial Bending Machine"}), "").is_ok());
 }

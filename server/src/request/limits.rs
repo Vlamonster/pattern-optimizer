@@ -1,10 +1,8 @@
 //! Bounds on what a request may contain, so no value can overflow the arithmetic and no request can make the server
 //! do unbounded work.
 
-use crate::{
-    error::Error,
-    request::{MachineConfiguration, OptimizationRequest},
-};
+use crate::error::Error;
+use crate::request::{MachineConfiguration, OptimizationRequest};
 
 /// Pattern entries per side; AE2 patterns hold at most 512 (OpenComputers refuses higher indices).
 const MAX_PATTERN_ENTRIES: usize = 512;

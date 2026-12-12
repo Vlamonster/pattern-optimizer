@@ -1,13 +1,11 @@
-use {
-    crate::{
-        error::Error,
-        model::{GregTechMachine, GregTechRecipe, RecipeDatabase},
-        request::{MachineConfiguration, RequestItem},
-    },
-    itertools::Itertools,
-    serde::Deserialize,
-    std::fmt::{Display, Formatter},
-};
+use std::fmt::{Display, Formatter};
+
+use itertools::Itertools;
+use serde::Deserialize;
+
+use crate::error::Error;
+use crate::model::{GregTechMachine, GregTechRecipe, RecipeDatabase};
+use crate::request::{MachineConfiguration, RequestItem};
 
 /// Represents a crafting or processing request sent by the client to the server.
 #[derive(Deserialize, Debug)]

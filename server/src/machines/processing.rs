@@ -1,12 +1,8 @@
 //! Machines with the default processing logic: parallels, a speed bonus and an EU/t multiplier.
 
-use {
-    super::Context,
-    crate::{
-        error::Error,
-        gt::{HEAT_OVERCLOCK_THRESHOLD, Heat, Setup},
-    },
-};
+use super::Context;
+use crate::error::Error;
+use crate::gt::{HEAT_OVERCLOCK_THRESHOLD, Heat, Setup};
 
 /// Industrial Bending Machine and Industrial Forming Press: 6 per tier, 600%.
 pub fn bending_and_forming(context: &Context) -> Setup {

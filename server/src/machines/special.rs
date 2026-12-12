@@ -1,12 +1,8 @@
 //! Machines with their own power or overclock rules.
 
-use {
-    super::Context,
-    crate::{
-        error::Error,
-        gt::{self, Setup},
-    },
-};
+use super::Context;
+use crate::error::Error;
+use crate::gt::{self, Setup};
 
 /// Hyper-Intensity Laser Engraver: cube root of the laser source amperage in parallels, 350%, 80% EU. Overclocks stop
 /// one tier above the laser source's tier.
@@ -57,8 +53,7 @@ pub fn component_assembly_line(context: &Context) -> Result<Setup, Error> {
         });
     }
     let power = context.power;
-    let mut setup = Setup::new(1, 1.0, 1.0, power.voltage.saturating_mul(power.amperage), 1)
-        .unlimited_tier_skips();
+    let mut setup = Setup::new(1, 1.0, 1.0, power.total(), 1).unlimited_tier_skips();
     setup.duration_modifier = 0.5f64.powi((casing - required) as i32);
     Ok(setup)
 }
@@ -71,7 +66,7 @@ pub fn black_hole_compressor(context: &Context) -> Setup {
     let parallel = if context.map == "Compressor" {
         i32::MAX as u64
     } else {
-        32 * gt::tier_extended(power.voltage.saturating_mul(power.amperage)).max(0) as u64
+        32 * gt::tier_extended(power.total()).max(0) as u64
     };
     let overclocks = (gt::tier(power.voltage) - context.recipe_tier()).max(0) as u64;
     context.setup(parallel, 5.0, 0.7).max_overclocks(overclocks)

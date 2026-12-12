@@ -1,10 +1,12 @@
 //! The released recipe files (`./fetch-recipes.sh`): each loads, and known 2.9.2 patterns keep their results.
 
-use {
-    recipe_optimizer::{model::RecipeDatabase, optimize, request::OptimizationRequest},
-    serde_json::{Value, json},
-    std::{path::Path, sync::OnceLock},
-};
+use std::path::Path;
+use std::sync::OnceLock;
+
+use recipe_optimizer::model::RecipeDatabase;
+use recipe_optimizer::optimize;
+use recipe_optimizer::request::OptimizationRequest;
+use serde_json::{Value, json};
 
 const METAITEM: &str = "gregtech:gt.metaitem.01";
 
@@ -15,6 +17,16 @@ fn recipes() -> &'static Path {
 fn gtnh_2_9_2() -> &'static RecipeDatabase {
     static DATABASE: OnceLock<RecipeDatabase> = OnceLock::new();
     DATABASE.get_or_init(|| load("recipes-2.9.2.json"))
+}
+
+fn gtnh_2_8_4() -> &'static RecipeDatabase {
+    static DATABASE: OnceLock<RecipeDatabase> = OnceLock::new();
+    DATABASE.get_or_init(|| load("recipes-2.8.4.json"))
+}
+
+fn gtnh_2_7_4() -> &'static RecipeDatabase {
+    static DATABASE: OnceLock<RecipeDatabase> = OnceLock::new();
+    DATABASE.get_or_init(|| load("recipes-2.7.4.json"))
 }
 
 fn item(id: &str, damage: u64) -> Value {
@@ -29,14 +41,27 @@ fn fluid(name: &str) -> Value {
 /// (multiplier, parallels per run, ticks) for one pattern.
 #[track_caller]
 fn check(machine: Value, inputs: Value, outputs: Value, expected: (u64, u64, u64)) {
-    let label = machine["id"].to_string();
+    check_in("2.9.2", gtnh_2_9_2(), machine, inputs, outputs, expected);
+}
+
+/// Like [`check`], on the recipes and machines of GTNH `version`.
+#[track_caller]
+fn check_in(
+    version: &str,
+    database: &RecipeDatabase,
+    machine: Value,
+    inputs: Value,
+    outputs: Value,
+    expected: (u64, u64, u64),
+) {
+    let label = format!("{version} {}", machine["id"]);
     let request: OptimizationRequest = serde_json::from_value(json!({
-        "version": "2.9.2", "machine": machine, "ticks": 20, "inputs": inputs, "outputs": outputs,
+        "version": version, "machine": machine, "ticks": 20, "inputs": inputs, "outputs": outputs,
     }))
     .unwrap();
     request.validate().unwrap();
     let (map, recipe) = request
-        .query(gtnh_2_9_2())
+        .query(database)
         .unwrap_or_else(|error| panic!("{label}: {error}"));
     let batch =
         optimize::batch(&request, &map, &recipe).unwrap_or_else(|error| panic!("{label}: {error}"));
@@ -151,6 +176,33 @@ fn gtnh_2_9_2_patterns() {
         json!([steel]),
         (1, 1, 250),
     );
+}
+
+#[test]
+fn gtnh_2_7_and_2_8_patterns() {
+    let ev = |id: &str, maps: &[&str]| json!({ "id": id, "recipes": maps, "voltage": 2048 });
+    let steel = item(METAITEM, 11305);
+    for (version, database, press, smelter) in [
+        ("2.7.4", gtnh_2_7_4(), (80, 16, 20), (8, 8, 128)),
+        ("2.8.4", gtnh_2_8_4(), (80, 16, 20), (8, 8, 32)),
+    ] {
+        check_in(
+            version,
+            database,
+            ev("Industrial Material Press", &["Bending Machine"]),
+            json!([steel]),
+            json!([item(METAITEM, 17305)]),
+            press,
+        );
+        check_in(
+            version,
+            database,
+            json!({ "id": "Multi Smelter", "recipes": ["Multi Smelter"], "voltage": 512, "coilTier": 1 }),
+            json!([item("minecraft:cobblestone", 0)]),
+            json!([item("minecraft:stone", 0)]),
+            smelter,
+        );
+    }
 }
 
 /// The `id` and `recipes` of every entry in client/machines.lua (comment lines skipped).

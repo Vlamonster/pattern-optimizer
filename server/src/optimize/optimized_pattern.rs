@@ -1,4 +1,6 @@
-use {crate::optimize::OptimizedItem, serde::Serialize};
+use serde::Serialize;
+
+use crate::optimize::OptimizedItem;
 
 /// The pattern sent back to the client.
 #[derive(Serialize, Debug)]

@@ -1,10 +1,8 @@
-use {
-    crate::{error::Error, model::RecipeDatabase},
-    std::{
-        path::PathBuf,
-        sync::{Arc, Mutex},
-    },
-};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use crate::error::Error;
+use crate::model::RecipeDatabase;
 
 /// The recipe files in a directory, `recipes-<version>.json`, each loaded on first use.
 ///
@@ -89,11 +87,11 @@ impl Library {
 
 #[cfg(test)]
 mod tests {
-    use {
-        super::*,
-        crate::test_support::fixture_dir,
-        std::{fs, path::PathBuf},
-    };
+    use std::fs;
+    use std::path::PathBuf;
+
+    use super::*;
+    use crate::test_support::fixture_dir;
 
     /// A recipe folder with the fixture under several version names.
     fn folder(name: &str, versions: &[&str]) -> PathBuf {

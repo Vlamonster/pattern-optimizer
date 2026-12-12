@@ -3,16 +3,15 @@ pub mod optimized_pattern;
 #[cfg(test)]
 mod tests;
 
-use {
-    crate::{
-        error::Error,
-        machines,
-        model::{GregTechRecipe, RecipeFluid, RecipeItem},
-        request::OptimizationRequest,
-    },
-    std::collections::HashMap,
-};
-pub use {optimized_item::OptimizedItem, optimized_pattern::OptimizedPattern};
+use std::collections::HashMap;
+
+pub use optimized_item::OptimizedItem;
+pub use optimized_pattern::OptimizedPattern;
+
+use crate::error::Error;
+use crate::machines;
+use crate::model::{GregTechRecipe, RecipeFluid, RecipeItem};
+use crate::request::OptimizationRequest;
 
 /// Wildcard value for item metadata (matches any damage/meta).
 pub const WILDCARD: u64 = (1 << 15) - 1;
@@ -35,7 +34,8 @@ pub fn batch(
     map: &str,
     recipe: &GregTechRecipe,
 ) -> Result<Batch, Error> {
-    let setup = machines::setup(&request.machine, map, recipe)?;
+    let pack = crate::gt::Pack::parse(&request.version);
+    let setup = machines::setup_for(pack, &request.machine, map, recipe)?;
     let full = setup.run(recipe.energy_usage, recipe.duration, u64::MAX)?;
 
     let runs = match request.ticks {

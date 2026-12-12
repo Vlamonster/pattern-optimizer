@@ -1,13 +1,9 @@
 //! Forge of the Gods modules. The formulas are those of the previous optimizer, not yet checked against GTNH 2.9.2.
 
-use {
-    super::Context,
-    crate::{
-        error::Error,
-        gt::{Heat, Setup},
-        request::{GorgeUpgrades, MachineConfiguration},
-    },
-};
+use super::Context;
+use crate::error::Error;
+use crate::gt::{Heat, Setup};
+use crate::request::{GorgeUpgrades, MachineConfiguration};
 
 struct Module {
     /// Base parallels.

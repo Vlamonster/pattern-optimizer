@@ -1,20 +1,15 @@
 //! The real server on a free port, against the recipe fixture.
 
-use {
-    recipe_optimizer::{
-        log::RequestLog,
-        model::Library,
-        server::{self, Options},
-    },
-    serde_json::{Value, json},
-    std::{
-        io::{BufRead, BufReader, Read, Write},
-        net::{TcpListener, TcpStream},
-        path::{Path, PathBuf},
-        thread,
-        time::Duration,
-    },
-};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
+
+use recipe_optimizer::log::RequestLog;
+use recipe_optimizer::model::Library;
+use recipe_optimizer::server::{self, Options};
+use serde_json::{Value, json};
 
 const METAITEM: &str = "gregtech:gt.metaitem.01";
 

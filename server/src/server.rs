@@ -1,26 +1,20 @@
 //! The TCP server: one JSON request per pattern in, one JSON line per pattern out.
 
-use {
-    crate::{
-        error::Error,
-        log::{Entry, RequestLog, field, printable},
-        model::Library,
-        optimize::{self, OptimizedPattern},
-        request::OptimizationRequest,
-    },
-    serde_json::{Deserializer, Value, json},
-    std::{
-        io::{self, BufReader, Read, Write},
-        net::{Shutdown, TcpListener, TcpStream},
-        panic::{self, AssertUnwindSafe},
-        sync::{
-            Arc,
-            atomic::{AtomicU64, AtomicUsize, Ordering},
-        },
-        thread,
-        time::{Duration, Instant},
-    },
-};
+use std::io::{self, BufReader, Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::panic::{self, AssertUnwindSafe};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde_json::{Deserializer, Value, json};
+
+use crate::error::Error;
+use crate::log::{Entry, RequestLog, field, printable};
+use crate::model::Library;
+use crate::optimize::{self, OptimizedPattern};
+use crate::request::OptimizationRequest;
 
 /// Largest request accepted, in bytes. A pattern request is a few kilobytes.
 const MAX_REQUEST_BYTES: usize = 1 << 20;

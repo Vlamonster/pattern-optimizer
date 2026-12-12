@@ -1,10 +1,11 @@
 //! Helpers for the unit tests: the recipe fixture and request builders.
 
-use {
-    crate::{model::RecipeDatabase, request::OptimizationRequest},
-    serde_json::{Value, json},
-    std::path::PathBuf,
-};
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
+
+use crate::model::RecipeDatabase;
+use crate::request::OptimizationRequest;
 
 pub fn fixture_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")

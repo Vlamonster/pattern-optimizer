@@ -1,11 +1,14 @@
 //! `cargo bench`: the time to load a recipe version and to answer typical requests.
 
-use {
-    criterion::{Criterion, criterion_group, criterion_main},
-    recipe_optimizer::{gt::Setup, model::RecipeDatabase, optimize, request::OptimizationRequest},
-    serde_json::json,
-    std::{hint::black_box, path::Path},
-};
+use std::hint::black_box;
+use std::path::Path;
+
+use criterion::{Criterion, criterion_group, criterion_main};
+use recipe_optimizer::gt::Setup;
+use recipe_optimizer::model::RecipeDatabase;
+use recipe_optimizer::optimize;
+use recipe_optimizer::request::OptimizationRequest;
+use serde_json::json;
 
 const RECIPES: &str = "recipes/recipes-2.9.2.json";
 

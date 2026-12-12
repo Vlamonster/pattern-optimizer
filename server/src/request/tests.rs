@@ -1,10 +1,7 @@
-use {
-    crate::{
-        error::Error,
-        test_support::{METAITEM, database, extruder_request, fluid, item, request},
-    },
-    serde_json::json,
-};
+use serde_json::json;
+
+use crate::error::Error;
+use crate::test_support::{METAITEM, database, extruder_request, fluid, item, request};
 
 #[test]
 fn finds_the_recipe_and_its_map() {
