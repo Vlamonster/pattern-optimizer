@@ -83,49 +83,77 @@ impl OptimizationRequest {
             }))
     }
 
+    /// Whether every input the recipe consumes is in the pattern, so the pattern is that recipe and not just a
+    /// part of it.
+    fn covers(&self, recipe: &GregTechRecipe) -> bool {
+        recipe
+            .item_inputs
+            .iter()
+            .filter(|item| item.amount > 0)
+            .all(|item| self.inputs.iter().any(|input| input == item))
+            && recipe
+                .fluid_inputs
+                .iter()
+                .all(|fluid| self.inputs.iter().any(|input| input == fluid))
+    }
+
     /// The recipe the pattern describes, with the name of the recipe map it was found in.
     ///
-    /// Enabled recipes are preferred over disabled ones with the same inputs and outputs.
+    /// Of the recipes whose ingredients include the pattern's, the best is taken: first one whose consumed inputs
+    /// are all in the pattern, then an enabled one, then the first found.
     pub fn query(
         &self,
         recipe_database: &RecipeDatabase,
     ) -> Result<(String, GregTechRecipe), Error> {
-        let mut machine_present = false;
-        let mut disabled = None;
+        if self.inputs.is_empty() || self.outputs.is_empty() {
+            return Err(Error::EmptyPattern);
+        }
 
-        if self
+        let smelting: Vec<GregTechRecipe> = if self
             .machine
             .recipes
             .iter()
             .any(|map| map == "Multi Smelter")
         {
-            machine_present = true;
-            let smelting = recipe_database.smelting.iter().map(GregTechRecipe::from);
-            if let Some(recipe) = smelting.into_iter().find(|recipe| self.matches(recipe)) {
-                return Ok(("Multi Smelter".to_string(), recipe));
-            }
+            recipe_database
+                .smelting
+                .iter()
+                .map(GregTechRecipe::from)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let maps = recipe_database
+            .machines
+            .iter()
+            .filter(|machine| self.machine.recipes.contains(&machine.name))
+            .map(|machine| (machine.name.as_str(), &machine.recipes[..]));
+        let maps: Vec<(&str, &[GregTechRecipe])> = (!smelting.is_empty())
+            .then_some(("Multi Smelter", &smelting[..]))
+            .into_iter()
+            .chain(maps)
+            .collect();
+        if maps.is_empty() {
+            return Err(Error::MachineNotFound);
         }
 
-        for machine in &recipe_database.machines {
-            if !self.machine.recipes.contains(&machine.name) {
-                continue;
-            }
-            machine_present = true;
-            for recipe in machine.recipes.iter().filter(|recipe| self.matches(recipe)) {
-                if recipe.enabled {
-                    return Ok((machine.name.clone(), recipe.clone()));
+        let mut best: Option<(u8, &str, &GregTechRecipe)> = None;
+        for (map, recipes) in maps {
+            for recipe in recipes.iter().filter(|recipe| self.matches(recipe)) {
+                let rank = u8::from(self.covers(recipe)) * 2 + u8::from(recipe.enabled);
+                if best.is_none_or(|(best_rank, ..)| rank > best_rank) {
+                    best = Some((rank, map, recipe));
+                    if rank == 3 {
+                        return Ok((map.to_string(), recipe.clone()));
+                    }
                 }
-                disabled.get_or_insert_with(|| (machine.name.clone(), recipe.clone()));
             }
         }
-
-        match disabled {
-            Some(found) => Ok(found),
-            None if machine_present => Err(Error::RecipeNotFound),
-            None => Err(Error::MachineNotFound),
-        }
+        best.map(|(_, map, recipe)| (map.to_string(), recipe.clone()))
+            .ok_or(Error::RecipeNotFound)
     }
 }
+
 impl Display for OptimizationRequest {
     #[rustfmt::skip]
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {

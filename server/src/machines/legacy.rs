@@ -2,7 +2,7 @@
 //! often under the same name as their replacement; machines.lua marks them with `legacy = true`.
 
 use {
-    super::{processing, Context},
+    super::{Context, processing},
     crate::gt::Setup,
 };
 

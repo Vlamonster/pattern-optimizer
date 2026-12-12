@@ -7,10 +7,11 @@ use {
         optimize::{self, OptimizedPattern},
         request::OptimizationRequest,
     },
-    serde_json::{json, Deserializer, Value},
+    serde_json::{Deserializer, Value, json},
     std::{
         io::{self, BufReader, Write},
         net::{TcpListener, TcpStream},
+        panic::{self, AssertUnwindSafe},
         sync::Arc,
         thread,
     },
@@ -68,7 +69,7 @@ fn serve(stream: TcpStream, library: &Library, peer: &str, verbose: bool) -> io:
                 println!("{peer}: invalid JSON: {error}");
                 respond(
                     &mut writer,
-                    &json!({ "error": Error::InvalidRequest(error.to_string()).to_string() }),
+                    &error_response(&Error::InvalidRequest(error.to_string())),
                 )?;
                 return Ok(());
             }
@@ -79,31 +80,48 @@ fn serve(stream: TcpStream, library: &Library, peer: &str, verbose: bool) -> io:
 }
 
 fn answer(request: Value, library: &Library, peer: &str, verbose: bool) -> Value {
-    let result = serde_json::from_value::<OptimizationRequest>(request)
-        .map_err(|error| Error::InvalidRequest(error.to_string()))
-        .and_then(|request| {
-            if verbose {
-                println!("{peer}: request\n{request}");
-            }
-            optimize(&request, library).inspect(|pattern| {
-                println!(
-                    "{peer}: {} ({}): x{} in {} ticks, {} per run",
-                    request.machine.id,
-                    request.version,
-                    pattern.multiplier,
-                    pattern.duration,
-                    pattern.parallel
-                )
-            })
+    // A panic is a bug, but the client still gets an answer and the connection stays usable.
+    let result = panic::catch_unwind(AssertUnwindSafe(|| handle(request, library, peer, verbose)))
+        .unwrap_or_else(|panic| {
+            let reason = panic
+                .downcast_ref::<&str>()
+                .map(ToString::to_string)
+                .or_else(|| panic.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "unknown panic".to_string());
+            Err(Error::Internal(reason))
         });
     match result {
         Ok(pattern) => serde_json::to_value(pattern)
-            .unwrap_or_else(|error| json!({ "error": error.to_string() })),
+            .unwrap_or_else(|error| error_response(&Error::Internal(error.to_string()))),
         Err(error) => {
             println!("{peer}: {error}");
-            json!({ "error": error.to_string() })
+            error_response(&error)
         }
     }
+}
+
+fn handle(
+    request: Value,
+    library: &Library,
+    peer: &str,
+    verbose: bool,
+) -> Result<OptimizedPattern, Error> {
+    let request = serde_json::from_value::<OptimizationRequest>(request)
+        .map_err(|error| Error::InvalidRequest(error.to_string()))?;
+    if verbose {
+        println!("{peer}: request\n{request}");
+    }
+    let pattern = optimize(&request, library)?;
+    println!(
+        "{peer}: {} ({}): x{} in {} ticks, {} per run",
+        request.machine.id, request.version, pattern.multiplier, pattern.duration, pattern.parallel
+    );
+    Ok(pattern)
+}
+
+/// `{"error": message, "code": kind}`; old clients only read `error`.
+fn error_response(error: &Error) -> Value {
+    json!({ "error": error.to_string(), "code": error.code() })
 }
 
 fn optimize(request: &OptimizationRequest, library: &Library) -> Result<OptimizedPattern, Error> {

@@ -4,7 +4,7 @@ use {
     super::Context,
     crate::{
         error::Error,
-        gt::{self, coil_heat, Heat, Setup, HEAT_OVERCLOCK_THRESHOLD},
+        gt::{self, HEAT_OVERCLOCK_THRESHOLD, Heat, Setup, coil_heat},
     },
 };
 

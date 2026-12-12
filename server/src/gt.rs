@@ -284,13 +284,14 @@ impl Setup {
         recipe_duration: u64,
         available_inputs: u64,
     ) -> Result<Run, Error> {
-        if let Some(heat) = &self.heat {
-            if heat.required && heat.recipe > heat.machine {
-                return Err(Error::NotEnoughHeat {
-                    provided: heat.machine,
-                    required: heat.recipe,
-                });
-            }
+        if let Some(heat) = &self.heat
+            && heat.required
+            && heat.recipe > heat.machine
+        {
+            return Err(Error::NotEnoughHeat {
+                provided: heat.machine,
+                required: heat.recipe,
+            });
         }
 
         let available_eut = self.voltage.saturating_mul(self.amperage);

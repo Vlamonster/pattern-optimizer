@@ -5,7 +5,7 @@
    - Place an **Adapter** with a **Database** next to the Interface.
    - Ensure everything is configured as shown in the image below.
 2. Download the script:
-   - `wget https://raw.githubusercontent.com/Vlamonster/pattern-optimizer/refs/heads/master/src/lua/optimize.lua`
+   - `wget https://raw.githubusercontent.com/Vlamonster/pattern-optimizer/refs/heads/master/client/optimize.lua`
 3. Run the script once to download dependencies & config:
    - `optimize -h`
 4. Configure machines.lua as needed.
@@ -34,10 +34,20 @@ close to the requested ticks (`-t`, default 20). For the Fluid Shaper and the In
 have fully spun up. The Industrial Arc Furnace (electrodes) is not supported yet, and the Forge of the Gods modules
 still use the formulas from before 2.9.
 
+# Layout
+- `client/`: the OpenComputers scripts (`optimize.lua`, `machines.lua` and their libraries).
+- `server/`: the optimization server (Rust) and its recipe files in `server/recipes/`.
+
+# Errors
+Every failure comes back from the server as `{"error": "<message>", "code": "<kind>"}`, e.g. `recipe_not_found`,
+`not_enough_energy` or `empty_pattern`; the connection stays open for the next pattern. The client reports each failed
+slot with that message, keeps going with the other slots and ends with a summary (exit code 1 when a slot failed).
+
 # Running the server
 ```
+cd server
 cargo build --release
-recipe-optimizer [--port 3939] [--recipes recipes] [--verbose]
+target/release/recipe-optimizer [--port 3939] [--recipes recipes] [--verbose]
 ```
 Recipes are read from `recipes/recipes-<version>.json`, each version when it is first requested. To add a pack
 version, export its recipes with RecEx and convert the export:

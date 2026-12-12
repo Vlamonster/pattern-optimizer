@@ -38,11 +38,7 @@ pub fn melting_core(context: &Context) -> Result<Setup, Error> {
 }
 
 fn heat_cap(upgrades: &GorgeUpgrades) -> i64 {
-    if upgrades.cnti {
-        30_000
-    } else {
-        15_000
-    }
+    if upgrades.cnti { 30_000 } else { 15_000 }
 }
 
 fn effective_heat(machine: &MachineConfiguration, module: &Module) -> i64 {

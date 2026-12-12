@@ -4,7 +4,7 @@ use {
     super::Context,
     crate::{
         error::Error,
-        gt::{Heat, Setup, HEAT_OVERCLOCK_THRESHOLD},
+        gt::{HEAT_OVERCLOCK_THRESHOLD, Heat, Setup},
     },
 };
 
@@ -52,7 +52,7 @@ pub fn cutting_factory(context: &Context) -> Result<Setup, Error> {
         tier => {
             return Err(Error::InvalidConfiguration(format!(
                 "sawblade tier must be 1 to 4, not {tier}"
-            )))
+            )));
         }
     };
     Ok(context.setup(parallel_per_tier * context.tier, speed, eu))
@@ -143,7 +143,7 @@ pub fn magnetic_flux_exhibitor(context: &Context) -> Result<Setup, Error> {
         tier => {
             return Err(Error::InvalidConfiguration(format!(
                 "magnet tier must be 1 to 5, not {tier}"
-            )))
+            )));
         }
     };
     Ok(context.setup(parallel, speed, eu))

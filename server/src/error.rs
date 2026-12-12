@@ -41,6 +41,33 @@ pub enum Error {
     },
     /// The recipe contains an item the pattern cannot hold, e.g. an entry without a registry id.
     IncompleteRecipe(String),
+    /// The pattern has no inputs or no outputs, so it cannot identify a recipe.
+    EmptyPattern,
+    /// A bug in the optimizer; the message says where.
+    Internal(String),
+}
+
+impl Error {
+    /// A stable identifier of the kind of error, sent to the client next to the message.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Error::InvalidRequest(_) => "invalid_request",
+            Error::UnknownVersion { .. } => "unknown_version",
+            Error::RecipeFile { .. } => "recipe_file",
+            Error::MachineNotFound => "machine_not_found",
+            Error::RecipeNotFound => "recipe_not_found",
+            Error::UnknownMachine(_) => "unknown_machine",
+            Error::UnsupportedMachine { .. } => "unsupported_machine",
+            Error::InvalidConfiguration(_) => "invalid_configuration",
+            Error::NotEnoughEnergy { .. } => "not_enough_energy",
+            Error::VoltageTooLow { .. } => "voltage_too_low",
+            Error::NotEnoughHeat { .. } => "not_enough_heat",
+            Error::TierTooLow { .. } => "tier_too_low",
+            Error::IncompleteRecipe(_) => "incomplete_recipe",
+            Error::EmptyPattern => "empty_pattern",
+            Error::Internal(_) => "internal",
+        }
+    }
 }
 
 impl Display for Error {
@@ -56,7 +83,10 @@ impl Display for Error {
                 f,
                 "Could not load the recipes for version '{version}': {reason}"
             ),
-            Error::MachineNotFound => write!(f, "Machine not found"),
+            Error::MachineNotFound => write!(
+                f,
+                "None of the machine's recipe maps exist in this recipe version; check `recipes` in machines.lua"
+            ),
             Error::RecipeNotFound => write!(f, "Recipe not found for the given inputs"),
             Error::UnknownMachine(machine) => write!(f, "Unknown machine '{machine}'"),
             Error::UnsupportedMachine { machine, reason } => {
@@ -67,7 +97,7 @@ impl Display for Error {
             }
             Error::NotEnoughEnergy { provided, required } => write!(
                 f,
-                "Not enough energy. Provided: {provided}, Required: {required}"
+                "Not enough energy. Provided: {provided} EU/t, Required: {required} EU/t"
             ),
             Error::VoltageTooLow { voltage, required } => write!(
                 f,
@@ -88,6 +118,11 @@ impl Display for Error {
             Error::IncompleteRecipe(reason) => {
                 write!(f, "The recipe cannot be patterned: {reason}")
             }
+            Error::EmptyPattern => write!(
+                f,
+                "The pattern has no inputs or no outputs, so it does not identify a recipe"
+            ),
+            Error::Internal(reason) => write!(f, "Internal error in the optimizer: {reason}"),
         }
     }
 }

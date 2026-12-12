@@ -135,7 +135,7 @@ pub fn setup(
             return Err(Error::UnsupportedMachine {
                 machine: machine.id.clone(),
                 reason: "its electrode logic is not modelled yet",
-            })
+            });
         }
 
         "Helioflare Power Forge" => godforge::power_forge(&context)?,
