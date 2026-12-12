@@ -1,21 +1,18 @@
 use {
-    serde::Deserialize,
-    std::fmt::{
-        Display,
-        Formatter,
-    },
+    serde::{Deserialize, Serialize},
+    std::fmt::{Display, Formatter},
 };
 
 /// An item in a recipe, including amount, metadata, and optional NBT.
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 #[allow(unused)]
 pub struct RecipeItem {
     /// Localized name of the item.
-    #[serde(rename = "lN")]
+    #[serde(rename = "lN", skip_serializing_if = "Option::is_none")]
     pub localized_name: Option<String>,
 
     /// Optional item registry ID.
-    #[serde(rename = "id")]
+    #[serde(rename = "id", skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
 
     /// Item quantity.
@@ -27,7 +24,7 @@ pub struct RecipeItem {
     pub meta: u64,
 
     /// Optional NBT data.
-    #[serde(rename = "nbt")]
+    #[serde(rename = "nbt", skip_serializing_if = "Option::is_none")]
     pub nbt: Option<String>,
 }
 

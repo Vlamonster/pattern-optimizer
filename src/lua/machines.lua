@@ -121,136 +121,159 @@ local upgrades = {
     END = false,
 }
 
+-- Power: voltage is the voltage of the energy hatches. With more than one hatch, set hatches (GregTech
+-- adds their voltages up for the parallel count); amperage defaults to 1 for a single hatch and 2 per hatch
+-- otherwise, set it for multi-amp hatches.
+--     voltage = EU[EV], hatches = 2,             -- two 2A EV hatches
+--     voltage = EU[IV], amperage = 16,           -- one 16A IV hatch
+-- Pattern limits, so the pattern fits the machine's input:
+--     inputSlots = 16,                           -- item slots of the input bus (an IV bus has 16)
+--     fluidCapacity = HATCH[EV],                 -- capacity per fluid of the input hatches
+-- Old controllers that GTNH 2.9 replaced keep their old numbers, often under the same name as the new
+-- machine. Mark them with legacy = true, e.g. an old Industrial Extrusion Machine:
+--     ["extruder_old"] = {id = "Industrial Extrusion Machine", legacy = true, recipes = {"Extruder"}, voltage = EU[EV]},
+-- Overrides of the machine's numbers: parallelsOffset, parallelsPerTier, speedModifier, energyModifier,
+-- maximumOverclockTier.
+
 local machines = {
     ["alloysmelter"] = {
         id = "Zyngen",
         recipes = {"Alloy Smelter"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         coilTier = Cupronickel,
     },
     ["arcfurnace"] = {
         id = "High Current Industrial Arc Furnace",
         recipes = {"Arc Furnace"},
-        energyUsage = 1 * EU[ULV],
-        tier = 1,
+        voltage = EU[LV],
         width = 7,
     },
     ["assembler"] = {
         id = "Precise Auto-Assembler MT-3662",
         recipes = {"Assembler"},
-        energyUsage = 1 * EU[ULV],
-        tier = 0, -- Mk-0 = 0, Mk-I = 1, Mk-II = 2, Mk-III = 3, Mk-IV = 4
+        voltage = EU[LV],
+        tier = 0, -- Imprecise = 0, Mk-I = 1, Mk-II = 2, Mk-III = 3, Mk-IV = 4
+        -- machineCasingTier = EV, -- Tier of the machine casings, caps the voltage
     },
     ["autoclave"] = {
         id = "Industrial Autoclave",
         recipes = {"Autoclave"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         coilTier = Cupronickel,
         pipeCasingTier = Bronze,
         itemPipeCasingTier = Tin,
     },
     ["bender"] = {
-        id = "Industrial Material Press",
+        id = "Industrial Bending Machine",
         recipes = {"Bending Machine"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["blackhole"] = {
         id = "Pseudostable Black Hole Containment Field",
         recipes = {"Neutronium Compressor", "Compressor"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         maximumOverclockTier = ULV,
     },
     ["brewery"] = {
         id = "Big Barrel Brewery",
         recipes = {"Brewery"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["cal"] = {
         id = "Circuit Assembly Line",
         recipes = {"Circuit Assembly Line", "Circuit Assembler"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["centrifuge"] = {
         id = "Industrial Centrifuge",
         recipes = {"Multiblock Centrifuge"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["chembath"] = {
-        id = "Ore Washing Plant",
+        id = "Industrial Chemical Bath",
         recipes = {"Chemical Bath"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
+    },
+    ["orewasher"] = {
+        id = "Ore Washing Plant",
+        recipes = {"Ore Washer", "Simple Dust Washer"},
+        voltage = EU[LV],
     },
     ["coal"] = {
         id = "Component Assembly Line",
         recipes = {"Component Assembly Line"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         tier = LV,
     },
     ["coke"] = {
         id = "Industrial Coke Oven",
-        recipes = {"Coke Oven"},
-        energyUsage = 1 * EU[ULV],
+        recipes = {"Industrial Coke Oven"},
+        voltage = EU[LV],
         tier = 1, -- Heat Resistant = 1, Heat Proof = 2
+        width = 0, -- Extra slices
+        coilTier = Cupronickel,
     },
     ["compressor"] = {
         id = "Large Electric Compressor",
         recipes = {"Compressor"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["cryo"] = {
         id = "Cryogenic Freezer",
         recipes = {"Vacuum Freezer"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["cutter"] = {
         id = "Industrial Cutting Factory",
         recipes = {"Cutting Machine"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
+        tier = 1, -- Sawblade: Tungsten Titanium Carbide = 1, Mysterious Crystal = 2, Neutronium = 3, Transcendent Metal = 4
     },
     ["dehydrator"] = {
         id = "Utupu-Tanuri",
         recipes = {"Multiblock Dehydrator"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["ebf"] = {
         id = "Blast Furnace",
         recipes = {"Blast Furnace"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         coilTier = Cupronickel,
     },
     ["electrolyzer"] = {
         id = "Industrial Electrolyzer",
         recipes = {"Multiblock Electrolyzer"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["engraver"] = {
         id = "Hyper-Intensity Laser Engraver",
         recipes = {"Laser Engraver"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         laserAmperage = 256,
+        -- laserTier = UV, -- Tier of the laser source hatch, limits overclocks
     },
     ["extractor"] = {
         id = "Dissection Apparatus",
         recipes = {"Extractor"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         itemPipeCasingTier = Tin,
     },
     ["extruder"] = {
         id = "Industrial Extrusion Machine",
         recipes = {"Extruder"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["fextractor"] = {
         id = "Large Fluid Extractor",
         recipes = {"Fluid Extractor"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         solenoidTier = MV,
         coilTier = Cupronickel,
     },
     ["freezer"] = {
         id = "Vacuum Freezer",
         recipes = {"Vacuum Freezer"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["gorge1"] = {
         id = "Helioflare Power Forge",
@@ -269,65 +292,67 @@ local machines = {
     ["hammer"] = {
         id = "Industrial Sledgehammer",
         recipes = {"Forge Hammer"},
-        energyUsage = 1 * EU[ULV],
-        tier = 4,
+        voltage = EU[LV],
+        solenoidTier = MV,
     },
     ["implosion"] = {
         id = "Electric Implosion Compressor",
         recipes = {"Electric Implosion Compressor"},
-        energyUsage = 1 * EU[ULV],
-        tier = 4,
+        voltage = EU[LV],
+        tier = 4, -- Piston tier
     },
     ["lathe"] = {
         id = "Industrial Precision Lathe",
         recipes = {"Lathe"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         itemPipeCasingTier = Tin,
     },
     ["mabs"] = {
         id = "Mega Alloy Blast Smelter",
         recipes = {"Alloy Blast Smelter"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         coilTier = Cupronickel,
         glassTier = HV,
     },
     ["macerator"] = {
         id = "Industrial Maceration Stack",
         recipes = {"Macerator"},
-        energyUsage = 1 * EU[ULV],
-        tier = 1, -- No upgrade = 0, Upgrade = 2
+        voltage = EU[LV],
+        tier = 1, -- No upgrade = 1, Maceration Upgrade Chip = 2
     },
     ["magnet"] = {
         id = "Magnetic Flux Exhibitor",
         recipes = {"Electromagnetic Polarizer", "Electromagnetic Separator"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         tier = 1, -- Iron = 1, Steel = 2, Neodymium = 3, Samarium = 4, Tengam = 5
     },
     ["mcr"] = {
         id = "Mega Chemical Reactor",
         recipes = {"Large Chemical Reactor"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["mdt"] = {
         id = "Mega Distillation Tower",
-        recipes = {"Distillation Tower"},
-        energyUsage = 1 * EU[ULV],
+        recipes = {"Distillation Tower", "Distillery"},
+        voltage = EU[LV],
+        height = 0, -- Layers above the minimum, for distillery mode
     },
     ["mebf"] = {
         id = "Mega Blast Furnace",
         recipes = {"Blast Furnace"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         coilTier = Cupronickel,
     },
     ["mixer"] = {
         id = "Industrial Mixing Machine",
         recipes = {"Multiblock Mixer"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
+        itemPipeCasingTier = Tin,
     },
     ["mvf"] = {
         id = "Mega Vacuum Freezer",
         recipes = {"Vacuum Freezer"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         tier = 0, -- No Subspace Cooling = 0, SpaceTime = 1, Spatially Enlarged = 2, Eternity = 3
     },
     ["nactivator"] = {
@@ -335,45 +360,51 @@ local machines = {
         recipes = {"Neutron Activator"},
         height = 4, -- Height is the number of Speeding Pipe Casings
     },
-    ["plasmafurnace"] = {
-        id = "High Current Industrial Arc Furnace",
-        recipes = {"Plasma Arc Furnace"},
-        energyUsage = 1 * EU[ULV],
-        tier = 2,
-        width = 7,
+    ["materialpress"] = { -- Legacy GT++ press: bender and forming press in one
+        id = "Industrial Material Press",
+        recipes = {"Bending Machine", "Forming Press"},
+        voltage = EU[LV],
     },
     ["press"] = {
-        id = "Industrial Material Press",
+        id = "Industrial Forming Press",
         recipes = {"Forming Press"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["sifter"] = {
-        id = "Large Sifter Control Block",
+        id = "Large Sifter",
         recipes = {"Sifter"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
     },
     ["smelter"] = {
         id = "Multi Smelter",
         recipes = {"Multi Smelter"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         coilTier = Cupronickel,
     },
     ["solidifier"] = {
         id = "Fluid Shaper",
-        recipes = {"Fluid Solidifier", "Tool Casting Machine"},
-        energyUsage = 1 * EU[ULV],
+        recipes = {"Fluid Solidifier"},
+        voltage = EU[LV],
         width = 0, -- The number of width expansions, min = 0, max = 6
+    },
+    ["thermal"] = {
+        id = "Large Thermal Refinery",
+        recipes = {"Thermal Centrifuge"},
+        voltage = EU[LV],
+        solenoidTier = MV,
+        coilTier = Cupronickel,
     },
     ["volcanus"] = {
         id = "Volcanus",
         recipes = {"Blast Furnace"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
         coilTier = Cupronickel,
     },
     ["wiremill"] = {
         id = "Industrial Wire Factory",
         recipes = {"Wiremill"},
-        energyUsage = 1 * EU[ULV],
+        voltage = EU[LV],
+        itemPipeCasingTier = Tin,
     },
 }
 

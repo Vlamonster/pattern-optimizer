@@ -1,116 +1,80 @@
+mod error;
+mod gt;
 mod machines;
 mod model;
 mod optimize;
 mod request;
+mod server;
 
 use {
-    crate::{
-        model::RecipeDatabase,
-        optimize::optimize,
-        request::OptimizationRequest,
-    },
-    serde_json::{
-        json,
-        Deserializer,
-    },
-    std::{
-        collections::HashMap,
-        io::{
-            BufReader,
-            Write,
-        },
-        net::TcpListener,
-        sync::Arc,
-        thread,
-    },
-    tap::Pipe,
+    model::{Library, RecipeDatabase},
+    std::{path::PathBuf, process::ExitCode},
 };
 
-pub enum MainError {
-    RecipeNotFound,
-    MachineNotFound,
-    NotEnoughEnergy(u64, u64),
-    NotEnoughHeat(u64, u64),
+const USAGE: &str = "\
+Usage:
+  recipe-optimizer [--port <port>] [--recipes <dir>] [--verbose]
+      Serve optimization requests. Recipes are read from <dir>/recipes-<version>.json (default: recipes).
+  recipe-optimizer convert <recex-export.json> <recipes-version.json>
+      Keep only the GregTech and smelting recipes of a RecEx export.";
+
+fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let result = match arguments.first().map(String::as_str) {
+        Some("convert") => convert(&arguments[1..]),
+        Some("-h" | "--help") => {
+            println!("{USAGE}");
+            Ok(())
+        }
+        _ => serve(&arguments),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
-fn main() -> Result<(), std::io::Error> {
-    let listener = TcpListener::bind("0.0.0.0:3939")?;
-    println!("Server listening on port 3939");
-
-    let recipes = Arc::new(HashMap::from([
-        (
-            "2.7.3".to_string(),
-            serde_json::from_str::<RecipeDatabase>(include_str!("recipes/recipes-2.7.3.json"))?,
-        ),
-        (
-            "n987".to_string(),
-            serde_json::from_str::<RecipeDatabase>(include_str!("recipes/recipes-n987.json"))?,
-        ),
-        (
-            "2.8.0-beta-1".to_string(),
-            serde_json::from_str::<RecipeDatabase>(include_str!("recipes/recipes-2.8.0-beta-1.json"))?,
-        ),
-    ]));
-
-    for stream in listener.incoming() {
-        let mut stream = match stream {
-            Ok(stream) => stream,
-            Err(error) => {
-                println!("Connection failed: {error}");
-                continue;
-            },
-        };
-
-        let recipes = Arc::clone(&recipes);
-
-        thread::spawn(move || {
-            let peer_addr = stream.peer_addr().unwrap();
-            println!("Client connected: {peer_addr}");
-
-            let requests = stream
-                .try_clone()
-                .unwrap()
-                .pipe(BufReader::new)
-                .pipe(Deserializer::from_reader)
-                .into_iter::<OptimizationRequest>();
-
-            for request in requests {
-                let request = match request {
-                    Ok(request) => request,
-                    Err(err) => {
-                        println!("Failed to parse request JSON: {err}");
-                        let response = json!({"error": "Internal Server Error: Parsing"}).to_string();
-                        println!("Returning response");
-                        stream.write_all((response + "\n").as_bytes()).unwrap();
-                        stream.flush().unwrap();
-                        continue;
-                    },
-                };
-
-                println!("Received a request from {peer_addr}:\n{request}");
-
-                let optimized_pattern = request
-                    .query(&recipes[&request.version])
-                    .and_then(|matched_recipe| optimize(&request, &matched_recipe));
-
-                println!("Finished optimizing");
-
-                let response = match optimized_pattern {
-                    Ok(optimized_pattern) => serde_json::to_string(&optimized_pattern).unwrap(),
-                    Err(MainError::RecipeNotFound) => json!({"error": "Recipe not found for the given inputs"}).to_string(),
-                    Err(MainError::MachineNotFound) => json!({"error": "Machine not found"}).to_string(),
-                    Err(MainError::NotEnoughEnergy(provided, required)) =>
-                        json!({"error": format!("Not enough energy. Provided: {provided}, Required: {required}")}).to_string(),
-                    Err(MainError::NotEnoughHeat(provided, required)) =>
-                        json!({"error": format!("Not enough heat. Provided: {provided}K, Required: {required}K")}).to_string(),
-                };
-
-                println!("Returning response");
-                stream.write_all((response + "\n").as_bytes()).unwrap();
-                stream.flush().unwrap();
+fn serve(arguments: &[String]) -> Result<(), String> {
+    let mut options = server::Options {
+        port: 3939,
+        verbose: false,
+    };
+    let mut recipes = PathBuf::from("recipes");
+    let mut arguments = arguments.iter();
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--port" => {
+                let port = arguments.next().ok_or("--port needs a value")?;
+                options.port = port.parse().map_err(|_| format!("invalid port '{port}'"))?;
             }
-        });
+            "--recipes" => {
+                recipes = arguments
+                    .next()
+                    .ok_or("--recipes needs a directory")?
+                    .into()
+            }
+            "--verbose" => options.verbose = true,
+            other => return Err(format!("unknown argument '{other}'\n{USAGE}")),
+        }
     }
+    if !recipes.is_dir() {
+        return Err(format!(
+            "recipe directory '{}' not found",
+            recipes.display()
+        ));
+    }
+    server::run(Library::new(recipes), options).map_err(|error| format!("server failed: {error}"))
+}
 
-    unreachable!("`listener.incoming()` will never return None.")
+fn convert(arguments: &[String]) -> Result<(), String> {
+    let [input, output] = arguments else {
+        return Err(USAGE.to_string());
+    };
+    let database = RecipeDatabase::load(input.as_ref())?;
+    database.save(output.as_ref())?;
+    println!("Wrote {output}: {database}");
+    Ok(())
 }

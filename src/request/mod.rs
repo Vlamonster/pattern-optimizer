@@ -7,7 +7,7 @@ pub mod request_item;
 pub use {
     fluid_drop::FluidDrop,
     gorge_upgrades::GorgeUpgrades,
-    machine_configuration::MachineConfiguration,
+    machine_configuration::{MachineConfiguration, Power},
     optimization_request::OptimizationRequest,
     request_item::RequestItem,
 };

@@ -22,3 +22,25 @@
 
 # Example Setup
 <img src="setup.png" width="600">
+
+# Machines (GTNH 2.9.2)
+Set the power of each machine in `machines.lua` with `voltage` (the energy hatch voltage), plus `hatches` when there is
+more than one and `amperage` for multi-amp hatches. The old `energyUsage` still works, as one hatch of that voltage.
+`inputSlots` and `fluidCapacity` keep a pattern small enough to fit the input bus and hatches.
+
+The optimizer follows GregTech 5.09.54.277: parallels, amperage and voltage overclocks, heat overclocks and discounts,
+and extra parallels when overclocks push a recipe below one tick. It sizes a pattern as a whole number of machine runs
+close to the requested ticks (`-t`, default 20). For the Fluid Shaper and the Industrial Centrifuge it assumes they
+have fully spun up. The Industrial Arc Furnace (electrodes) is not supported yet, and the Forge of the Gods modules
+still use the formulas from before 2.9.
+
+# Running the server
+```
+cargo build --release
+recipe-optimizer [--port 3939] [--recipes recipes] [--verbose]
+```
+Recipes are read from `recipes/recipes-<version>.json`, each version when it is first requested. To add a pack
+version, export its recipes with RecEx and convert the export:
+```
+recipe-optimizer convert RecEx-Records/<export>.json recipes/recipes-<version>.json
+```

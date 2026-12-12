@@ -1,17 +1,11 @@
 use {
     crate::{
-        model::{
-            RecipeFluid,
-            RecipeItem,
-        },
+        model::{RecipeFluid, RecipeItem},
         optimize::WILDCARD,
         request::FluidDrop,
     },
     serde::Deserialize,
-    std::fmt::{
-        Display,
-        Formatter,
-    },
+    std::fmt::{Display, Formatter},
 };
 
 /// An input or output item in an `OptimizationRequest`.
@@ -65,13 +59,16 @@ pub struct RequestItem {
 
 impl PartialEq<RecipeItem> for RequestItem {
     fn eq(&self, other: &RecipeItem) -> bool {
-        other.id.as_deref().is_some_and(|id| self.id == id) && (self.meta == other.meta || other.meta == WILDCARD)
+        other.id.as_deref().is_some_and(|id| self.id == id)
+            && (self.meta == other.meta || other.meta == WILDCARD)
     }
 }
 
 impl PartialEq<RecipeFluid> for RequestItem {
     fn eq(&self, other: &RecipeFluid) -> bool {
-        self.fluid_drop.as_ref().is_some_and(|fluid_drop| fluid_drop.id == other.id)
+        self.fluid_drop
+            .as_ref()
+            .is_some_and(|fluid_drop| fluid_drop.id == other.id)
     }
 }
 

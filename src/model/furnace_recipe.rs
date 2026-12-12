@@ -1,14 +1,11 @@
 use {
     crate::model::RecipeItem,
-    serde::Deserialize,
-    std::fmt::{
-        Display,
-        Formatter,
-    },
+    serde::{Deserialize, Serialize},
+    std::fmt::{Display, Formatter},
 };
 
 /// A smelting recipe with one input and one output item.
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Serialize, Debug)]
 pub struct FurnaceRecipe {
     /// Required item input.
     #[serde(rename = "input")]

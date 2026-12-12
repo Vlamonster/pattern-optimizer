@@ -1,14 +1,11 @@
 use {
     crate::model::GregTechRecipe,
-    serde::Deserialize,
-    std::fmt::{
-        Display,
-        Formatter,
-    },
+    serde::{Deserialize, Serialize},
+    std::fmt::{Display, Formatter},
 };
 
 /// A machine and its processing recipes.
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Serialize, Debug)]
 pub struct GregTechMachine {
     /// Machine name or identifier.
     #[serde(rename = "n")]

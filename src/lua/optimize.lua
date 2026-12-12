@@ -7,8 +7,14 @@ local RETRY_DELAY = 5
 local TIMEOUT = 30
 
 -- Uncomment exactly one
-local VERSION = "2.7.3"
+local VERSION = "2.9.2"
+--local VERSION = "2.8.0-beta-1"
+--local VERSION = "2.7.3"
 --local VERSION = "n987"
+
+-- GTNH 2.9 reads and writes patterns as tables, with real fluids; older packs go through the database
+-- and ae2fc fluid drops.
+local TABLE_PATTERNS = VERSION:match("^2%.9") ~= nil
 
 -- Interface and pattern parameters
 local MAX_SLOT = 36
@@ -87,6 +93,35 @@ local function openSocket()
     return socket
 end
 
+-- An entry of getInterfacePattern in the request format: fluids become fluid drops.
+local function requestEntry(entry)
+    if entry.damage == nil then
+        return {label = "drop of " .. entry.label, name = "ae2fc:fluid_drop", damage = 0, maxSize = 64,
+                fluidDrop = {label = entry.label, name = entry.name}}
+    end
+    return {label = entry.label, name = entry.name, damage = entry.damage, maxSize = entry.maxSize}
+end
+
+local function readFromDatabase(slot, store)
+    local entries = {}
+    for i = 1, MAX_ITEMS do
+        store(slot, i, database.address, i)
+        local entry = database.get(i)
+        if not entry then break end
+        table.insert(entries, entry)
+        database.clear(i)
+    end
+    return entries
+end
+
+local function readEntries(list)
+    local entries = {}
+    for _, entry in pairs(list or {}) do
+        table.insert(entries, requestEntry(entry))
+    end
+    return entries
+end
+
 local function prepareMessage(slot)
     local message = {
         version = VERSION,
@@ -95,22 +130,14 @@ local function prepareMessage(slot)
         skip = args.skip,
         restore = args.restore,
         multiplier = tonumber(args.multiplier),
-        inputs = {},
-        outputs = {}
     }
-    for i = 1, MAX_ITEMS do
-        interface.storeInterfacePatternInput(slot, i, database.address, i)
-        local input = database.get(i)
-        if not input then break end
-        table.insert(message.inputs, input)
-        database.clear(i)
-    end
-    for i = 1, MAX_ITEMS do
-        interface.storeInterfacePatternOutput(slot, i, database.address, i)
-        local output = database.get(i)
-        if not output then break end
-        table.insert(message.outputs, output)
-        database.clear(i)
+    if TABLE_PATTERNS then
+        local pattern = interface.getInterfacePattern(slot)
+        message.inputs = readEntries(pattern.inputs)
+        message.outputs = readEntries(pattern.outputs)
+    else
+        message.inputs = readFromDatabase(slot, interface.storeInterfacePatternInput)
+        message.outputs = readFromDatabase(slot, interface.storeInterfacePatternOutput)
     end
     return message
 end
@@ -132,17 +159,43 @@ local function sendAndGetResponse(socket, message)
     return json.decode(response)
 end
 
-local function handleItems(type, items, slot)
-    log(string.format("  %s>>%s %s:", YELLOW, WHITE, type:upper()))
-    local setFunction = type == "inputs" and interface.setInterfacePatternInput or interface.setInterfacePatternOutput
-    for i, v in ipairs(items) do
-        local identifier = string.format("%s:%d", v.ln or v.id, v.meta)
-        local amount = formatNumber(v.amount)
-        local nbt = formatNBT(v.nbt)
-        log(string.format("    %s-%s %-40s %sx%s %-15s%s", CYAN, WHITE, identifier, CYAN, WHITE, amount, nbt))
+local function countEntries(list)
+    local count = 0
+    for index in pairs(list or {}) do count = math.max(count, index) end
+    return count
+end
+
+-- Writes entry i of a pattern: plain tables on GTNH 2.9 (the database only for items with NBT), the
+-- database on older packs.
+local function setEntry(setFunction, slot, i, v)
+    if not TABLE_PATTERNS then
         database.set(i, v.id, v.meta, v.nbt)
         setFunction(slot, database.address, i, v.amount, i)
         database.clear(i)
+    elseif v.fluid then
+        assert(setFunction(slot, i, {name = v.fluid, size = v.amount}, "fluid"))
+    elseif v.nbt ~= "" then
+        database.set(1, v.id, v.meta, v.nbt)
+        assert(setFunction(slot, i, database.address, 1, v.amount))
+        database.clear(1)
+    else
+        assert(setFunction(slot, i, {name = v.id, damage = v.meta, size = v.amount}, "item"))
+    end
+end
+
+local function handleItems(type, items, slot, previousCount)
+    log(string.format("  %s>>%s %s:", YELLOW, WHITE, type:upper()))
+    local setFunction = type == "inputs" and interface.setInterfacePatternInput or interface.setInterfacePatternOutput
+    for i, v in ipairs(items) do
+        local identifier = v.fluid and v.ln or string.format("%s:%d", v.ln or v.id, v.meta)
+        local amount = formatNumber(v.amount) .. (v.fluid and " L" or "")
+        local nbt = v.fluid and "" or formatNBT(v.nbt)
+        log(string.format("    %s-%s %-40s %sx%s %-15s%s", CYAN, WHITE, identifier, CYAN, WHITE, amount, nbt))
+        setEntry(setFunction, slot, i, v)
+    end
+    -- Remove leftover entries, last first so the indices do not shift.
+    if TABLE_PATTERNS then
+        for i = previousCount, #items + 1, -1 do setFunction(slot, i) end
     end
 end
 
@@ -157,14 +210,19 @@ local function optimize()
         if interface.getInterfacePattern(slot) then
             log(string.format("%s[%s SLOT %d %s]%s", RED, WHITE, slot, RED, WHITE));
             local message = prepareMessage(slot)
+            local pattern = TABLE_PATTERNS and interface.getInterfacePattern(slot) or {}
             local response = sendAndGetResponse(socket, message)
             if response.error then
                 print(response.error)
             else
-                handleItems("inputs", response.inputs, slot)
-                handleItems("outputs", response.outputs, slot)
+                handleItems("inputs", response.inputs, slot, countEntries(pattern.inputs))
+                handleItems("outputs", response.outputs, slot, countEntries(pattern.outputs))
                 log(string.format("  %s>>%s DURATION: ", YELLOW, WHITE))
                 log(string.format("    %s-%s %.2fs / %dt", CYAN, WHITE, response.duration / 20, response.duration))
+                if response.multiplier then
+                    log(string.format("    %s-%s %s x the recipe, %s per run", CYAN, WHITE,
+                        formatNumber(response.multiplier), formatNumber(response.parallel)))
+                end
                 log("--------------------------------------------------------")
             end
         end

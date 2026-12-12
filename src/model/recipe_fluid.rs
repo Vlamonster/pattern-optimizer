@@ -1,13 +1,10 @@
 use {
-    serde::Deserialize,
-    std::fmt::{
-        Display,
-        Formatter,
-    },
+    serde::{Deserialize, Serialize},
+    std::fmt::{Display, Formatter},
 };
 
 /// A fluid in a recipe, including amount and identifiers.
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 #[allow(unused)]
 pub struct RecipeFluid {
     /// Localized name of the fluid.

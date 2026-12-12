@@ -1,9 +1,6 @@
-use {
-    crate::optimize::OptimizedItem,
-    serde::Serialize,
-};
+use {crate::optimize::OptimizedItem, serde::Serialize};
 
-/// An optimized pattern returned by the server.
+/// The pattern sent back to the client.
 #[derive(Serialize, Debug)]
 pub struct OptimizedPattern {
     /// Optimized input items.
@@ -17,4 +14,12 @@ pub struct OptimizedPattern {
     /// Expected duration in ticks.
     #[serde(rename = "duration")]
     pub duration: u64,
+
+    /// How many times the base recipe the pattern holds.
+    #[serde(rename = "multiplier")]
+    pub multiplier: u64,
+
+    /// Recipes per machine run.
+    #[serde(rename = "parallel")]
+    pub parallel: u64,
 }

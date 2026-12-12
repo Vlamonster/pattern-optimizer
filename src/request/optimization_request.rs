@@ -1,26 +1,14 @@
 use {
     crate::{
-        model::{
-            GregTechRecipe,
-            RecipeDatabase,
-        },
-        request::{
-            MachineConfiguration,
-            RequestItem,
-        },
-        MainError,
+        error::Error,
+        model::{GregTechRecipe, RecipeDatabase},
+        request::{MachineConfiguration, RequestItem},
     },
     itertools::Itertools,
     serde::Deserialize,
     std::{
-        fmt::{
-            Display,
-            Formatter,
-        },
-        ops::{
-            BitAnd,
-            BitOr,
-        },
+        fmt::{Display, Formatter},
+        ops::{BitAnd, BitOr},
     },
 };
 
@@ -74,54 +62,70 @@ impl OptimizationRequest {
                     .item_inputs
                     .iter()
                     .any(|recipe_item| request_item == recipe_item)
-                    .bitor(recipe.fluid_inputs.iter().any(|recipe_fluid| request_item == recipe_fluid))
+                    .bitor(
+                        recipe
+                            .fluid_inputs
+                            .iter()
+                            .any(|recipe_fluid| request_item == recipe_fluid),
+                    )
             })
             .bitand(self.outputs.iter().all(|request_item| {
                 recipe
                     .item_outputs
                     .iter()
                     .any(|recipe_item| request_item == recipe_item)
-                    .bitor(recipe.fluid_outputs.iter().any(|recipe_fluid| request_item == recipe_fluid))
+                    .bitor(
+                        recipe
+                            .fluid_outputs
+                            .iter()
+                            .any(|recipe_fluid| request_item == recipe_fluid),
+                    )
             }))
     }
 
-    pub fn query(&self, recipe_database: &RecipeDatabase) -> Result<GregTechRecipe, MainError> {
-        println!("Starting a query");
-
+    /// The recipe the pattern describes, with the name of the recipe map it was found in.
+    ///
+    /// Enabled recipes are preferred over disabled ones with the same inputs and outputs.
+    pub fn query(
+        &self,
+        recipe_database: &RecipeDatabase,
+    ) -> Result<(String, GregTechRecipe), Error> {
         let mut machine_present = false;
+        let mut disabled = None;
 
-        // Check if the request is a Furnace Recipe.
-        if self.machine.recipes.contains(&"Multi Smelter".to_string()) {
+        if self
+            .machine
+            .recipes
+            .iter()
+            .any(|map| map == "Multi Smelter")
+        {
             machine_present = true;
-
-            let query = recipe_database.smelting.iter().map(Into::into).find(|recipe| self.matches(recipe));
-
-            if let Some(matched_recipe) = query {
-                return Ok(matched_recipe.clone());
+            let smelting = recipe_database.smelting.iter().map(GregTechRecipe::from);
+            if let Some(recipe) = smelting.into_iter().find(|recipe| self.matches(recipe)) {
+                return Ok(("Multi Smelter".to_string(), recipe));
             }
         }
 
-        // Check if the request matches any of the GregTech machines.
         for machine in &recipe_database.machines {
-            if self.machine.recipes.contains(&machine.name) {
-                machine_present = true;
-
-                let query = machine.recipes.iter().find(|recipe| self.matches(recipe));
-
-                if let Some(matched_recipe) = query {
-                    return Ok(matched_recipe.clone());
+            if !self.machine.recipes.contains(&machine.name) {
+                continue;
+            }
+            machine_present = true;
+            for recipe in machine.recipes.iter().filter(|recipe| self.matches(recipe)) {
+                if recipe.enabled {
+                    return Ok((machine.name.clone(), recipe.clone()));
                 }
+                disabled.get_or_insert_with(|| (machine.name.clone(), recipe.clone()));
             }
         }
 
-        if machine_present {
-            Err(MainError::RecipeNotFound)
-        } else {
-            Err(MainError::MachineNotFound)
+        match disabled {
+            Some(found) => Ok(found),
+            None if machine_present => Err(Error::RecipeNotFound),
+            None => Err(Error::MachineNotFound),
         }
     }
 }
-
 impl Display for OptimizationRequest {
     #[rustfmt::skip]
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {

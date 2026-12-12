@@ -1,19 +1,12 @@
 use {
-    crate::model::{
-        FurnaceRecipe,
-        RecipeFluid,
-        RecipeItem,
-    },
+    crate::model::{FurnaceRecipe, RecipeFluid, RecipeItem},
     itertools::Itertools,
-    serde::Deserialize,
-    std::fmt::{
-        Display,
-        Formatter,
-    },
+    serde::{Deserialize, Deserializer, Serialize},
+    std::fmt::{Display, Formatter},
 };
 
 /// A machine processing recipe, including inputs, outputs, and processing details.
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Serialize, Debug, Clone)]
 #[allow(unused)]
 pub struct GregTechRecipe {
     /// Whether the recipe is enabled.
@@ -21,11 +14,11 @@ pub struct GregTechRecipe {
     pub enabled: bool,
 
     /// Duration in ticks.
-    #[serde(rename = "dur")]
+    #[serde(rename = "dur", deserialize_with = "magnitude")]
     pub duration: u64,
 
     /// Energy usage per tick (EU/t).
-    #[serde(rename = "eut")]
+    #[serde(rename = "eut", deserialize_with = "magnitude")]
     pub energy_usage: u64,
 
     /// Special parameter for custom logic.
@@ -67,7 +60,8 @@ impl From<&FurnaceRecipe> for GregTechRecipe {
     fn from(recipe: &FurnaceRecipe) -> Self {
         GregTechRecipe {
             enabled: true,
-            duration: 512,
+            // The Multi Smelter's values (`MTEMultiFurnace.RECIPE_DURATION` and `RECIPE_EUT`).
+            duration: 128,
             energy_usage: 4,
             special: 0,
             item_inputs: vec![recipe.input.clone()],
@@ -76,4 +70,9 @@ impl From<&FurnaceRecipe> for GregTechRecipe {
             fluid_outputs: vec![],
         }
     }
+}
+
+/// Some exports have negative durations (and generator recipes negative EU/t); only the magnitude matters here.
+fn magnitude<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+    i64::deserialize(deserializer).map(i64::unsigned_abs)
 }
