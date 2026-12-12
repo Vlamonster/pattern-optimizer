@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  server:
+    name: Server (format, lint, test, benchmarks build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets
+      # Release: the recipe regression tests load every shipped recipe file.
+      - run: cargo test --release
+      - run: cargo bench --no-run
+
+  server-32-bit:
+    name: Server on 32-bit (as on the ARM host)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-unknown-linux-gnu, armv7-unknown-linux-gnueabihf
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - run: sudo apt-get update && sudo apt-get install -y gcc-multilib
+      # Runs every test with 32-bit pointers and usize, which the deployment uses.
+      - run: cargo test --release --target i686-unknown-linux-gnu
+      - run: cargo check --release --target armv7-unknown-linux-gnueabihf
+
+  client:
+    name: Client (Lua 5.3, as OpenComputers)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.3
+      - name: Syntax
+        run: for file in *.lua tests/*.lua; do luac5.3 -p "$file"; done
+      - run: lua5.3 tests/run.lua

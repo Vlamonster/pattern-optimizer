@@ -30,31 +30,6 @@ pub struct RequestItem {
     /// Optional fluid source details.
     #[serde(rename = "fluidDrop")]
     pub fluid_drop: Option<FluidDrop>,
-
-    /// Number of items requested.
-    #[serde(rename = "size")]
-    #[cfg(feature = "unused_fields")]
-    pub amount: u64,
-
-    /// Maximum damage.
-    #[serde(rename = "maxDamage")]
-    #[cfg(feature = "unused_fields")]
-    pub max_damage: u64,
-
-    /// Whether the item has an NBT tag.
-    #[serde(rename = "hasTag")]
-    #[cfg(feature = "unused_fields")]
-    pub has_tag: bool,
-
-    /// Optional capacity (e.g. fluid container).
-    #[serde(rename = "capacity")]
-    #[cfg(feature = "unused_fields")]
-    pub capacity: Option<u64>,
-
-    /// Optional fluid contents.
-    #[serde(rename = "fluid")]
-    #[cfg(feature = "unused_fields")]
-    pub fluid: Option<Fluid>,
 }
 
 impl PartialEq<RecipeItem> for RequestItem {

@@ -7,7 +7,6 @@ use {
 
 /// A machine processing recipe, including inputs, outputs, and processing details.
 #[derive(Deserialize, Serialize, Debug, Clone)]
-#[allow(unused)]
 pub struct GregTechRecipe {
     /// Whether the recipe is enabled.
     #[serde(rename = "en")]

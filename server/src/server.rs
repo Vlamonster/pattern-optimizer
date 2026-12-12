@@ -3,7 +3,7 @@
 use {
     crate::{
         error::Error,
-        log::{Entry, RequestLog, printable},
+        log::{Entry, RequestLog, field, printable},
         model::Library,
         optimize::{self, OptimizedPattern},
         request::OptimizationRequest,
@@ -11,7 +11,7 @@ use {
     serde_json::{Deserializer, Value, json},
     std::{
         io::{self, BufReader, Read, Write},
-        net::{TcpListener, TcpStream},
+        net::{Shutdown, TcpListener, TcpStream},
         panic::{self, AssertUnwindSafe},
         sync::{
             Arc,
@@ -29,8 +29,10 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// A client that does not take its answer within this time is disconnected.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// How the server runs; see the command line help.
 pub struct Options {
     pub port: u16,
+    /// Also print every request in full.
     pub verbose: bool,
     /// Connections served at the same time; further clients are told to retry later.
     pub max_connections: usize,
@@ -43,23 +45,37 @@ struct Shared {
     library: Library,
     verbose: bool,
     request_log: Option<RequestLog>,
-    /// Requests answered since the server started.
+    /// Requests answered: since the server started, or in total when there is a request log.
     requests: AtomicU64,
 }
 
+/// Serves clients on `options.port` of every interface until the listener fails.
 pub fn run(library: Library, options: Options) -> io::Result<()> {
     let listener = TcpListener::bind(("0.0.0.0", options.port))?;
+    serve_on(listener, library, options)
+}
+
+/// Serves clients of `listener` until it fails; `options.port` is only used in the start-up line.
+pub fn serve_on(listener: TcpListener, library: Library, options: Options) -> io::Result<()> {
     crate::log!(
         "listening on port {}; recipe versions: {}",
         options.port,
         library.versions().join(", ")
     );
 
+    // With a request log the count goes on from its last line, so it is the total over all runs.
+    let previous = options
+        .request_log
+        .as_ref()
+        .map_or(0, RequestLog::last_number);
+    if previous > 0 {
+        crate::log!("{previous} requests answered before this start");
+    }
     let shared = Arc::new(Shared {
         library,
         verbose: options.verbose,
         request_log: options.request_log,
-        requests: AtomicU64::new(0),
+        requests: AtomicU64::new(previous),
     });
     let connections = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming() {
@@ -103,7 +119,7 @@ pub fn run(library: Library, options: Options) -> io::Result<()> {
 fn refuse(stream: &mut TcpStream, error: &Error) {
     let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
     let _ = respond(stream, &error_response(error));
-    let _ = stream.shutdown(std::net::Shutdown::Write);
+    let _ = stream.shutdown(Shutdown::Write);
     // Closing with unread data makes the OS reset the connection, which can discard the answer before the
     // client reads it; read what has arrived so far first.
     let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
@@ -249,9 +265,9 @@ fn record(
     };
     crate::log!(
         "#{number} {client} {} \"{}\" {} [{milliseconds} ms]",
-        printable(version),
-        printable(machine),
-        printable(&outcome)
+        field(version),
+        field(machine),
+        field(&outcome)
     );
     if let Some(log) = &shared.request_log {
         log.write(&Entry {

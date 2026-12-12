@@ -6,7 +6,6 @@ use {
 
 /// A fluid in a recipe, including amount and identifiers.
 #[derive(Deserialize, Serialize, Debug, Clone)]
-#[allow(unused)]
 pub struct RecipeFluid {
     /// Localized name of the fluid.
     #[serde(rename = "lN", deserialize_with = "intern::text")]

@@ -1,7 +1,6 @@
 use serde::Deserialize;
 
 #[derive(Deserialize, Debug, Default)]
-#[allow(unused)]
 pub struct GorgeUpgrades {
     /// Forge of the Gods
     ///

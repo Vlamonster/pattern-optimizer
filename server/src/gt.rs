@@ -451,4 +451,61 @@ mod tests {
             Err(Error::VoltageTooLow { .. })
         ));
     }
+
+    #[test]
+    fn perfect_overclocks_divide_the_duration_by_four() {
+        // 30 EU/t at 512 V: two overclocks, 200 / 4 / 4 = 12 ticks (normal: 200 / 2 / 2 = 50).
+        let perfect = Setup::new(1, 1.0, 1.0, 512, 1).perfect();
+        assert_eq!(perfect.run(30, 200, u64::MAX).unwrap().ticks, 12);
+        let normal = Setup::new(1, 1.0, 1.0, 512, 1);
+        assert_eq!(normal.run(30, 200, u64::MAX).unwrap().ticks, 50);
+    }
+
+    #[test]
+    fn overclock_limits() {
+        let limited = Setup::new(1, 1.0, 1.0, 512, 1).max_overclocks(1);
+        assert_eq!(limited.run(30, 200, u64::MAX).unwrap().ticks, 100);
+
+        let mut none = Setup::new(1, 1.0, 1.0, 512, 1);
+        none.no_overclock = true;
+        assert_eq!(none.run(30, 200, u64::MAX).unwrap().ticks, 200);
+    }
+
+    #[test]
+    fn available_inputs_limit_parallels() {
+        let setup = Setup::new(64, 1.0, 1.0, 2048, 4);
+        assert_eq!(setup.run(30, 200, 3).unwrap().parallel, 3);
+    }
+
+    #[test]
+    fn modifiers_apply() {
+        // 200 ticks at 200% speed, 50% EU: 30 EU/t becomes 15, one parallel at 32 V, no overclock.
+        let setup = Setup::new(1, 2.0, 0.5, 32, 1);
+        assert_eq!(
+            setup.run(30, 200, u64::MAX).unwrap(),
+            Run {
+                parallel: 1,
+                ticks: 100
+            }
+        );
+    }
+
+    #[test]
+    fn zero_duration_recipes_do_not_break() {
+        let setup = Setup::new(16, 1.0, 1.0, 2048, 1);
+        let run = setup.run(30, 0, u64::MAX).unwrap();
+        assert!(run.parallel >= 1);
+    }
+
+    #[test]
+    fn extreme_power_does_not_overflow() {
+        let setup = Setup::new(u64::MAX / 2, 1.0, 1.0, 1 << 40, 1 << 31).unlimited_tier_skips();
+        let run = setup
+            .run(u64::MAX / 4, u64::MAX / 4, u64::MAX)
+            .unwrap_or(Run {
+                parallel: 1,
+                ticks: 1,
+            });
+        assert!(run.ticks >= 1 && run.parallel >= 1);
+    }
 }

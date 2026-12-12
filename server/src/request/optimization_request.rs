@@ -11,7 +11,6 @@ use {
 
 /// Represents a crafting or processing request sent by the client to the server.
 #[derive(Deserialize, Debug)]
-#[allow(unused)]
 pub struct OptimizationRequest {
     /// The version to use for recipes.
     #[serde(rename = "version", default = "default_version")]

@@ -12,8 +12,9 @@ Usage:
   recipe-optimizer [--port <port>] [--recipes <dir>] [--max-versions <n>] [--max-connections <n>]
                    [--request-log <file>] [--verbose]
       Serve optimization requests. Recipes are read from <dir>/recipes-<version>.json (default: recipes);
-      at most <n> versions stay loaded (default 2, a few hundred MB each) and at most <n> clients are
-      served at once (default 32). --request-log appends one CSV line per request to <file>;
+      at most <n> versions stay loaded (default 2, about 70 MB each) and at most <n> clients are
+      served at once (default 32). --request-log appends one CSV line per request to <file>,
+      moving it to <file>.1 at 64 MB;
       --verbose also prints every request in full.
   recipe-optimizer convert <recex-export.json> <recipes-version.json>
       Keep only the GregTech and smelting recipes of a RecEx export.";
@@ -65,7 +66,7 @@ fn serve(arguments: &[String]) -> Result<(), String> {
             }
             "--request-log" => {
                 let path = arguments.next().ok_or("--request-log needs a file")?;
-                let log = log::RequestLog::open(path.as_ref())
+                let log = log::RequestLog::open(path.as_ref(), log::DEFAULT_MAX_BYTES)
                     .map_err(|error| format!("cannot open request log '{path}': {error}"))?;
                 options.request_log = Some(log);
             }

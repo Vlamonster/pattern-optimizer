@@ -17,7 +17,3 @@ harness = false
 
 [profile.bench]
 debug = true
-
-[features]
-default = []
-unused_fields = []

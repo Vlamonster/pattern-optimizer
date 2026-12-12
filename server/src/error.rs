@@ -135,3 +135,88 @@ impl Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    use super::Error;
+
+    fn all() -> Vec<Error> {
+        vec![
+            Error::InvalidRequest("x".into()),
+            Error::UnknownVersion {
+                version: "x".into(),
+                available: vec!["a".into(), "b".into()],
+            },
+            Error::RecipeFile {
+                version: "x".into(),
+                reason: "y".into(),
+            },
+            Error::MachineNotFound,
+            Error::RecipeNotFound,
+            Error::UnknownMachine("x".into()),
+            Error::UnsupportedMachine {
+                machine: "x".into(),
+                reason: "y",
+            },
+            Error::InvalidConfiguration("x".into()),
+            Error::NotEnoughEnergy {
+                provided: 1,
+                required: 2,
+            },
+            Error::VoltageTooLow {
+                voltage: 1,
+                required: 2,
+            },
+            Error::NotEnoughHeat {
+                provided: 1,
+                required: 2,
+            },
+            Error::TierTooLow {
+                what: "Glass",
+                provided: 1,
+                required: 2,
+            },
+            Error::IncompleteRecipe("x".into()),
+            Error::EmptyPattern,
+            Error::Busy(3),
+            Error::Internal("x".into()),
+        ]
+    }
+
+    #[test]
+    fn codes_are_unique_and_stable() {
+        let codes: Vec<&str> = all().iter().map(Error::code).collect();
+        let mut unique = codes.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), codes.len(), "{codes:?}");
+        assert!(
+            codes
+                .iter()
+                .all(|code| code.chars().all(|c| c.is_ascii_lowercase() || c == '_'))
+        );
+    }
+
+    #[test]
+    fn messages_explain_the_problem() {
+        for error in all() {
+            let message = error.to_string();
+            assert!(
+                !message.is_empty() && !message.contains('\n'),
+                "{message:?}"
+            );
+        }
+        let energy = Error::NotEnoughEnergy {
+            provided: 30,
+            required: 120,
+        }
+        .to_string();
+        assert!(energy.contains("30") && energy.contains("120"), "{energy}");
+        let versions = Error::UnknownVersion {
+            version: "9".into(),
+            available: vec!["2.9.2".into()],
+        }
+        .to_string();
+        assert!(versions.contains("2.9.2"), "{versions}");
+    }
+}

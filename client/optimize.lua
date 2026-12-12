@@ -1,7 +1,7 @@
 local args = {...}
 
 -- Optimization server parameters
-local HOST =  "vlamonster.jonathanb.nl" -- If this host does not resolve, try "vlamonster.duckdns.org"
+local HOST = "vlamonster.jonathanb.nl" -- If this host does not resolve, try "vlamonster.duckdns.org"
 local PORT = 3939
 local RETRY_DELAY = 5
 local RETRIES = 3 -- Connection attempts before giving up
@@ -19,7 +19,9 @@ local TABLE_PATTERNS = VERSION:match("^2%.9") ~= nil
 
 -- Interface and pattern parameters
 local MAX_SLOT = 36
-local MAX_ITEMS = 9
+local MAX_ITEMS = 9 -- Entries read through the database on older packs
+local MAX_ENTRIES = 512 -- Entries per pattern side
+local MAX_AMOUNT = 2147483647 -- Pattern amounts are Java ints
 
 -- Terminal colors
 local RED = "\27[0;31m"
@@ -44,14 +46,14 @@ local function downloadFile(filename, url)
 end
 
 local function ensureFile(filename, url)
-  local file = io.open(filename, "r")
-  if file then
-    file:close()
-  else
-    print("Missing " .. filename)
-    downloadFile(filename, url)
-  end
-  return require(filename:gsub("%.lua$", ""))
+    local file = io.open(filename, "r")
+    if file then
+        file:close()
+    else
+        print("Missing " .. filename)
+        downloadFile(filename, url)
+    end
+    return require(filename:gsub("%.lua$", ""))
 end
 
 -- Ensure external dependencies are loaded
@@ -66,7 +68,7 @@ local function fail(message)
 end
 
 local function log(...)
-  if not args.quiet then print(...) end
+    if not args.quiet then print(...) end
 end
 
 local function formatNumber(n)
@@ -81,9 +83,6 @@ end
 local function formatNBT(nbt)
     return nbt ~= "" and ("(NBT: " .. clean(nbt) .. ")") or ""
 end
-
-local MAX_ENTRIES = 512
-local MAX_AMOUNT = 2147483647
 
 local function isWhole(value, low, high)
     return type(value) == "number" and value == math.floor(value) and value >= low and value <= high
@@ -117,11 +116,11 @@ local function checkResponse(response)
 end
 
 local function listMachines()
-  print("Available machines:")
-  for k, v in pairs(machines) do
-    print(string.format("%-30s -> %s", k, v.id))
-  end
-  os.exit(0)
+    print("Available machines:")
+    for k, v in pairs(machines) do
+        print(string.format("%-30s -> %s", k, v.id))
+    end
+    os.exit(0)
 end
 
 -- Connects to the server; returns the socket, or nil and why it failed.

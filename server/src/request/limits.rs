@@ -14,6 +14,15 @@ const MAX_RECIPE_MAPS: usize = 64;
 const MAX_TICKS: u64 = 24 * 60 * 60 * 20;
 /// Voltage tiers run from ULV (0) to MAX (14).
 const MAX_TIER: u64 = 15;
+/// Longest name accepted: versions, machine ids, recipe maps, item ids and labels.
+const MAX_NAME: usize = 256;
+
+fn name(what: &str, text: &str) -> Result<(), Error> {
+    let length = text.chars().count();
+    check(length <= MAX_NAME, || {
+        format!("{what} is {length} characters long, at most {MAX_NAME} are allowed")
+    })
+}
 
 fn check(ok: bool, what: impl FnOnce() -> String) -> Result<(), Error> {
     if ok {
@@ -61,6 +70,15 @@ impl OptimizationRequest {
             MAX_PATTERN_ENTRIES as u64,
         )?;
         at_most("ticks", self.ticks, MAX_TICKS)?;
+        name("the version", &self.version)?;
+        for entry in self.inputs.iter().chain(&self.outputs) {
+            name("an item id", &entry.id)?;
+            name("an item label", &entry.name)?;
+            if let Some(fluid) = &entry.fluid_drop {
+                name("a fluid name", &fluid.id)?;
+                name("a fluid label", &fluid.localized_name)?;
+            }
+        }
         if let Some(multiplier) = self.multiplier {
             check(multiplier >= 1, || "multiplier must be at least 1".into())?;
             at_most("multiplier", multiplier, i32::MAX as u64)?;
@@ -76,6 +94,10 @@ impl MachineConfiguration {
             self.recipes.len() as u64,
             MAX_RECIPE_MAPS as u64,
         )?;
+        name("the machine id", &self.id)?;
+        for map in &self.recipes {
+            name("a recipe map", map)?;
+        }
         optional_at_most("voltage", self.voltage, 1 << 40)?;
         at_most("energyUsage", self.energy_usage, 1 << 40)?;
         optional_at_most("hatches", self.hatches, 256)?;

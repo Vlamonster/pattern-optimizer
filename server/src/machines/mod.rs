@@ -8,6 +8,8 @@ mod heat;
 mod legacy;
 mod processing;
 mod special;
+#[cfg(test)]
+mod tests;
 
 use crate::{
     error::Error,

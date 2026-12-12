@@ -8,3 +8,5 @@ pub mod model;
 pub mod optimize;
 pub mod request;
 pub mod server;
+#[cfg(test)]
+mod test_support;

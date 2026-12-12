@@ -56,15 +56,25 @@ target/release/recipe-optimizer [--port 3939] [--recipes recipes] [--max-version
 | `--recipes` | `recipes` | Folder with `recipes-<version>.json` |
 | `--max-versions` | 2 | Recipe versions kept in memory (about 70 MB each); the least recently used is unloaded |
 | `--max-connections` | 32 | Clients served at once; more get a `busy` error |
-| `--request-log` | off | Appends one CSV line per request: `time,request,client,version,machine,result,multiplier,ticks,milliseconds` |
+| `--request-log` | off | Appends one CSV line per request: `time,request,client,version,machine,result,multiplier,ticks,milliseconds`. At 64 MB (about 600,000 requests) the file moves to `<file>.1` and a new one starts, so it never takes more than about 128 MB. The `request` number carries on across restarts and rotations: the last line holds the total number of requests ever answered |
 | `--verbose` | off | Also prints every request in full |
 
 The server prints one timestamped line per request, e.g.
 `2026-12-12T12:48:32Z #20 127.0.0.1 2.9.2 "Industrial Extrusion Machine" ok x22 in 32t (22 per run) [0 ms]`.
-Requests are limited to 1 MB and checked for impossible values; idle connections close after 10 minutes.
+Requests are limited to 1 MB, names to 256 characters and every number to a sensible range; idle connections close
+after 10 minutes. Log fields are cut to 200 characters, so no log line can grow large.
 
-# Benchmarks
-`cargo bench` (in `server/`) measures loading a recipe version and answering typical requests with criterion.
+# Tests and benchmarks
+- `cd server && cargo test --release`: unit tests for every machine, the overclock maths, pattern sizing, validation,
+  the recipe library and logging; integration tests that run the real server and the command line; regression tests
+  on the shipped recipe files that also check every machine in `client/machines.lua` against the server.
+- `cd client && lua5.3 tests/run.lua`: the real `optimize.lua` against mocked OpenComputers components and a scripted
+  server: writing patterns, fluids, NBT, errors, invalid replies, lost connections and setup problems.
+- `cd server && cargo bench`: criterion benchmarks for loading recipes and answering typical requests.
+
+GitHub Actions runs all of this on every push and pull request (`.github/workflows/ci.yml`), together with
+`cargo fmt --check`, `cargo clippy` with warnings as errors, the tests on a 32-bit target like the ARM host, a check
+build for ARMv7, and a syntax check of every Lua file.
 Recipes are read from `recipes/recipes-<version>.json`, each version when it is first requested. To add a pack
 version, export its recipes with RecEx and convert the export:
 ```

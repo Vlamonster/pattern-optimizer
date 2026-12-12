@@ -6,7 +6,6 @@ use {
 
 /// An item in a recipe, including amount, metadata, and optional NBT.
 #[derive(Deserialize, Serialize, Debug, Clone)]
-#[allow(unused)]
 pub struct RecipeItem {
     /// Localized name of the item.
     #[serde(

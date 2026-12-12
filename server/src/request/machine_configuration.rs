@@ -7,7 +7,6 @@ use {
 
 /// Represents the configuration of a machine, as written in machines.lua.
 #[derive(Deserialize, Debug)]
-#[allow(unused)]
 pub struct MachineConfiguration {
     /// Which machine this is, e.g. "Industrial Extrusion Machine".
     #[serde(rename = "id")]

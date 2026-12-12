@@ -86,3 +86,93 @@ impl Library {
         Ok(database)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use {
+        super::*,
+        crate::test_support::fixture_dir,
+        std::{fs, path::PathBuf},
+    };
+
+    /// A recipe folder with the fixture under several version names.
+    fn folder(name: &str, versions: &[&str]) -> PathBuf {
+        let directory =
+            std::env::temp_dir().join(format!("recipe-optimizer-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&directory);
+        fs::create_dir_all(&directory).unwrap();
+        for version in versions {
+            fs::copy(
+                fixture_dir().join("recipes-test.json"),
+                directory.join(format!("recipes-{version}.json")),
+            )
+            .unwrap();
+        }
+        fs::write(directory.join("notes.txt"), "not a recipe file").unwrap();
+        directory
+    }
+
+    #[test]
+    fn lists_versions() {
+        let library = Library::new(folder("list", &["b", "a"]), 2);
+        assert_eq!(library.versions(), ["a", "b"]);
+    }
+
+    #[test]
+    fn refuses_names_outside_the_folder() {
+        let directory = folder("names", &["a"]);
+        fs::write(
+            directory.parent().unwrap().join("recipes-escape.json"),
+            "{}",
+        )
+        .unwrap();
+        let library = Library::new(directory, 2);
+        for version in [
+            "",
+            "../escape",
+            "..",
+            "a/../a",
+            "a\\b",
+            "C:a",
+            "a b",
+            "a\nb",
+        ] {
+            assert!(
+                matches!(library.get(version), Err(Error::UnknownVersion { .. })),
+                "{version:?} accepted"
+            );
+        }
+        assert!(matches!(
+            library.get("missing"),
+            Err(Error::UnknownVersion { available, .. }) if available == ["a"]
+        ));
+    }
+
+    #[test]
+    fn broken_files_are_reported() {
+        let directory = folder("broken", &[]);
+        fs::write(directory.join("recipes-bad.json"), "{\"machines\": [").unwrap();
+        fs::write(directory.join("recipes-empty.json"), "{}").unwrap();
+        let library = Library::new(directory, 2);
+        assert!(matches!(library.get("bad"), Err(Error::RecipeFile { .. })));
+        assert!(
+            matches!(library.get("empty"), Err(Error::RecipeFile { reason, .. }) if reason.contains("no GregTech"))
+        );
+    }
+
+    #[test]
+    fn keeps_the_most_recently_used_versions() {
+        let library = Library::new(folder("lru", &["a", "b", "c"]), 2);
+        let a = library.get("a").unwrap();
+        assert!(Arc::ptr_eq(&a, &library.get("a").unwrap()), "cached");
+        let b = library.get("b").unwrap();
+        library.get("a").unwrap(); // a is now the most recent
+        library.get("c").unwrap(); // evicts b
+        assert!(Arc::ptr_eq(&a, &library.get("a").unwrap()), "a stayed");
+        assert!(
+            !Arc::ptr_eq(&b, &library.get("b").unwrap()),
+            "b was reloaded"
+        );
+        assert_eq!(library.loaded.lock().unwrap().len(), 2);
+    }
+}

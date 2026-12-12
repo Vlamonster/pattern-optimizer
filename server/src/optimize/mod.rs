@@ -1,10 +1,11 @@
 pub mod optimized_item;
 pub mod optimized_pattern;
+#[cfg(test)]
+mod tests;
 
 use {
     crate::{
         error::Error,
-        gt::Setup,
         machines,
         model::{GregTechRecipe, RecipeFluid, RecipeItem},
         request::OptimizationRequest,
@@ -46,25 +47,19 @@ pub fn batch(
         .unwrap_or(full.parallel.saturating_mul(runs));
     let multiplier = wanted.min(capacity(request, recipe)).max(1);
 
-    if request.multiplier.is_some() || multiplier == wanted {
-        let runs = multiplier.div_ceil(full.parallel);
+    if multiplier < full.parallel {
+        // Less than one full run: fewer parallels leave power for more overclocks.
+        let run = setup.run(recipe.energy_usage, recipe.duration, multiplier)?;
         return Ok(Batch {
             multiplier,
-            parallel: full.parallel,
-            ticks: runs * full.ticks,
+            parallel: run.parallel,
+            ticks: multiplier.div_ceil(run.parallel) * run.ticks,
         });
     }
-    // Capped below what the machine could do: fewer parallels may run faster.
-    expected(&setup, recipe, multiplier)
-}
-
-fn expected(setup: &Setup, recipe: &GregTechRecipe, multiplier: u64) -> Result<Batch, Error> {
-    let run = setup.run(recipe.energy_usage, recipe.duration, multiplier)?;
-    let runs = multiplier.div_ceil(run.parallel);
     Ok(Batch {
         multiplier,
-        parallel: run.parallel,
-        ticks: runs * run.ticks,
+        parallel: full.parallel,
+        ticks: multiplier.div_ceil(full.parallel) * full.ticks,
     })
 }
 

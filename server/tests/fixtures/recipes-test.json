@@ -1,0 +1,54 @@
+{
+  "machines": [
+    {"n": "Extruder", "recs": [
+      {"en": true, "dur": 64, "eut": 120, "sp": 0,
+       "iI": [{"lN": "Steel Ingot", "id": "gregtech:gt.metaitem.01", "a": 1, "m": 11305},
+              {"lN": "Extruder Shape (Rod)", "id": "gregtech:gt.metaitem.01", "a": 0, "m": 32351}],
+       "fI": [], "iO": [{"lN": "Steel Rod", "id": "gregtech:gt.metaitem.01", "a": 2, "m": 23305}], "fO": []}
+    ]},
+    {"n": "Blast Furnace", "recs": [
+      {"en": true, "dur": 500, "eut": 120, "sp": 1000,
+       "iI": [{"lN": "Programmed Circuit", "id": "gregtech:gt.integrated_circuit", "a": 0, "m": 11},
+              {"lN": "Iron Dust", "id": "gregtech:gt.metaitem.01", "a": 1, "m": 2032},
+              {"lN": "Coal Dust", "id": "gregtech:gt.metaitem.01", "a": 1, "m": 2535}],
+       "fI": [{"lN": "Oxygen", "id": "oxygen", "a": 1000}],
+       "iO": [{"lN": "Steel Ingot", "id": "gregtech:gt.metaitem.01", "a": 1, "m": 11305}],
+       "fO": [{"lN": "Carbon Dioxide", "id": "carbondioxide", "a": 250}]},
+      {"en": true, "dur": 3000, "eut": 1920, "sp": 2000,
+       "iI": [{"lN": "Programmed Circuit", "id": "gregtech:gt.integrated_circuit", "a": 0, "m": 2},
+              {"lN": "Iron Dust", "id": "gregtech:gt.metaitem.01", "a": 50, "m": 2032},
+              {"lN": "Coal Dust", "id": "gregtech:gt.metaitem.01", "a": 1, "m": 2535}],
+       "fI": [], "iO": [{"lN": "Steel Ingot", "id": "gregtech:gt.metaitem.01", "a": 50, "m": 11305}], "fO": []}
+    ]},
+    {"n": "Multiblock Electrolyzer", "recs": [
+      {"en": true, "dur": 56, "eut": 30, "sp": 0, "iI": [],
+       "fI": [{"lN": "Liquid Nitrogen", "id": "liquidnitrogen", "a": 1000}],
+       "iO": [], "fO": [{"lN": "Nitrogen", "id": "nitrogen", "a": 1000}]}
+    ]},
+    {"n": "Multiblock Mixer", "recs": [
+      {"en": false, "dur": 10, "eut": 16, "sp": 0,
+       "iI": [{"lN": "Dirt", "id": "minecraft:dirt", "a": 1, "m": 0}],
+       "fI": [], "iO": [{"lN": "Diamond", "id": "minecraft:diamond", "a": 1, "m": 0}], "fO": []},
+      {"en": true, "dur": 20, "eut": 16, "sp": 0,
+       "iI": [{"lN": "Dirt", "id": "minecraft:dirt", "a": 1, "m": 0}],
+       "fI": [], "iO": [{"lN": "Diamond", "id": "minecraft:diamond", "a": 1, "m": 0}], "fO": []},
+      {"en": true, "dur": 40, "eut": 16, "sp": 0,
+       "iI": [{"lN": "Dirt", "id": "minecraft:dirt", "a": 1, "m": 0},
+              {"lN": "Sand", "id": "minecraft:sand", "a": 64, "m": 0}],
+       "fI": [], "iO": [{"lN": "Glass", "id": "minecraft:glass", "a": 1, "m": 0}], "fO": []}
+    ]},
+    {"n": "Assembler", "recs": [
+      {"en": true, "dur": 100, "eut": 16, "sp": 0,
+       "iI": [{"lN": "Planks", "id": "minecraft:planks", "a": 2, "m": 32767},
+              {"id": "minecraft:planks", "a": 1, "m": 3}],
+       "fI": [], "iO": [{"lN": "Crafting Table", "id": "minecraft:crafting_table", "a": 1, "m": 0}], "fO": []},
+      {"en": true, "dur": 100, "eut": 16, "sp": 0,
+       "iI": [{"lN": "Mystery", "a": 1, "m": 0}],
+       "fI": [], "iO": [{"lN": "Chest", "id": "minecraft:chest", "a": 1, "m": 0}], "fO": []}
+    ]}
+  ],
+  "smelting": [
+    {"input": {"lN": "Cobblestone", "id": "minecraft:cobblestone", "a": 1, "m": 0},
+     "output": {"lN": "Stone", "id": "minecraft:stone", "a": 1, "m": 0}}
+  ]
+}
